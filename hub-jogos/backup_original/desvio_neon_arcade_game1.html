@@ -1,0 +1,1312 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Desvio Neon | Arcade Synthwave</title>
+    <!-- Tailwind CSS para layout responsivo e utilitários -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fontes Google: Orbitron (futurista) e Inter (leitura limpa) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet">
+    
+    <style>
+        /* Estilos personalizados e temática Cyberpunk / Synthwave */
+        :root {
+            --bg-deep: #070510;
+            --neon-cyan: #00f3ff;
+            --neon-magenta: #ff007f;
+            --neon-gold: #ffd700;
+            --neon-purple: #8a2be2;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none; /* Previne scroll acidental no mobile durante o jogo */
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-deep);
+            background-image: 
+                radial-gradient(circle at 50% 0%, rgba(138, 43, 226, 0.22) 0%, transparent 60%),
+                radial-gradient(circle at 85% 90%, rgba(0, 243, 255, 0.12) 0%, transparent 50%),
+                radial-gradient(circle at 15% 80%, rgba(255, 0, 127, 0.12) 0%, transparent 50%);
+            color: #f8fafc;
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+        }
+
+        .font-display {
+            font-family: 'Orbitron', sans-serif;
+        }
+
+        /* Efeitos de brilho Neon */
+        .neon-text-cyan {
+            text-shadow: 0 0 8px rgba(0, 243, 255, 0.7), 0 0 20px rgba(0, 243, 255, 0.4);
+        }
+
+        .neon-text-magenta {
+            text-shadow: 0 0 8px rgba(255, 0, 127, 0.7), 0 0 20px rgba(255, 0, 127, 0.4);
+        }
+
+        .neon-text-gold {
+            text-shadow: 0 0 8px rgba(255, 215, 0, 0.7), 0 0 18px rgba(255, 215, 0, 0.4);
+        }
+
+        .neon-box {
+            box-shadow: 0 0 25px rgba(0, 243, 255, 0.15), inset 0 0 15px rgba(138, 43, 226, 0.2);
+            border: 1px solid rgba(0, 243, 255, 0.3);
+        }
+
+        /* Botões estilizados Arcade */
+        .btn-arcade {
+            background: linear-gradient(135deg, #ff007f 0%, #8a2be2 100%);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 4px 15px rgba(255, 0, 127, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.4);
+            transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            cursor: pointer;
+        }
+
+        .btn-arcade:hover {
+            transform: translateY(-2px) scale(1.03);
+            box-shadow: 0 6px 25px rgba(255, 0, 127, 0.7), 0 0 15px rgba(0, 243, 255, 0.5);
+        }
+
+        .btn-arcade:active {
+            transform: translateY(1px) scale(0.98);
+        }
+
+        .btn-diff {
+            background: rgba(15, 12, 35, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+
+        .btn-diff.active {
+            background: rgba(0, 243, 255, 0.15);
+            border-color: #00f3ff;
+            color: #00f3ff;
+            box-shadow: 0 0 12px rgba(0, 243, 255, 0.35);
+        }
+
+        /* Container do Canvas */
+        #game-wrapper {
+            position: relative;
+            width: 100%;
+            max-width: 900px;
+            height: 62vh;
+            min-height: 400px;
+            max-height: 640px;
+            border-radius: 1.25rem;
+            overflow: hidden;
+            background: #05030c;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Sobreposições (Menus) */
+        .overlay-panel {
+            background: rgba(7, 5, 16, 0.82);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            transition: opacity 0.3s ease, visibility 0.3s ease;
+        }
+
+        /* Animação suave de flutuação */
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        .animate-float {
+            animation: float 3s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="px-3 py-3 sm:px-6 sm:py-5 justify-between items-center">
+
+    <!-- Cabeçalho Superior -->
+    <header class="w-full max-w-[900px] flex flex-wrap items-center justify-between gap-3 mb-3">
+        <div class="flex items-center gap-3">
+            <!-- Ícone SVG Neon -->
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-400 to-fuchsia-600 p-[2px] shadow-lg shadow-cyan-500/20">
+                <div class="w-full h-full bg-[#070510] rounded-[10px] flex items-center justify-center">
+                    <svg class="w-6 h-6 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                        <polygon points="12 2 22 20 12 16 2 20 12 2" fill="rgba(0,243,255,0.2)"/>
+                    </svg>
+                </div>
+            </div>
+            <div>
+                <h1 class="font-display text-xl sm:text-2xl font-black tracking-wider bg-gradient-to-r from-cyan-300 via-white to-fuchsia-400 bg-clip-text text-transparent">
+                    DESVIO NEON
+                </h1>
+                <p class="text-[11px] sm:text-xs text-slate-400 hidden sm:block">
+                    Desvie dos meteoros • Colete cristais • Use o Dash para sobreviver
+                </p>
+            </div>
+        </div>
+
+        <!-- Controles de Áudio e Recorde Rápido -->
+        <div class="flex items-center gap-2 sm:gap-3">
+            <div class="px-3 py-1.5 rounded-xl bg-slate-900/80 border border-amber-400/30 flex items-center gap-2">
+                <span class="text-amber-400 text-sm">🏆</span>
+                <span class="text-xs text-slate-400 uppercase font-semibold hidden xs:inline">Recorde:</span>
+                <span id="header-highscore" class="font-display text-sm font-bold text-amber-300">0</span>
+            </div>
+
+            <button id="btn-mute" title="Alternar Som" class="p-2.5 rounded-xl bg-slate-900/90 border border-cyan-500/30 text-cyan-300 hover:bg-cyan-950/50 hover:border-cyan-400 transition cursor-pointer flex items-center justify-center">
+                <!-- Ícone Som Ativo -->
+                <svg id="icon-sound-on" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                </svg>
+                <!-- Ícone Som Mudo -->
+                <svg id="icon-sound-off" class="w-5 h-5 hidden text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Área Principal do Jogo -->
+    <main class="w-full flex flex-col items-center justify-center flex-1">
+        <div id="game-wrapper" class="neon-box shadow-2xl">
+            <!-- Canvas HTML5 -->
+            <canvas id="gameCanvas"></canvas>
+
+            <!-- HUD (Heads-Up Display) visível durante a partida -->
+            <div id="hud" class="hidden absolute top-0 left-0 right-0 p-3 sm:p-4 flex items-start justify-between pointer-events-none">
+                <!-- Pontuação e Multiplicador -->
+                <div class="flex flex-col gap-1">
+                    <div class="flex items-baseline gap-2">
+                        <span id="hud-score" class="font-display text-2xl sm:text-3xl font-black text-white neon-text-cyan">0</span>
+                        <span id="hud-combo" class="font-display text-sm sm:text-base font-bold px-2 py-0.5 rounded-lg bg-amber-500/20 border border-amber-400/50 text-amber-300 neon-text-gold">
+                            1.0x
+                        </span>
+                    </div>
+                    <!-- Barra de recarga do Dash -->
+                    <div class="flex items-center gap-2 mt-1">
+                        <span class="font-display text-[10px] sm:text-xs font-bold tracking-wider text-cyan-300 uppercase">DASH</span>
+                        <div class="w-24 sm:w-32 h-2.5 bg-slate-900/90 rounded-full overflow-hidden border border-cyan-500/40 p-[1px]">
+                            <div id="hud-dash-bar" class="h-full w-full bg-gradient-to-r from-cyan-400 to-fuchsia-500 rounded-full transition-all duration-75"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Vidas / Escudos -->
+                <div class="flex flex-col items-end gap-1">
+                    <div id="hud-lives" class="flex items-center gap-1.5 bg-slate-950/60 px-3 py-1.5 rounded-xl border border-fuchsia-500/30">
+                        <!-- Corações/Escudos renderizados via JS -->
+                    </div>
+                    <span id="hud-diff-badge" class="text-[10px] font-display uppercase tracking-widest text-slate-400 px-1">NORMAL</span>
+                </div>
+            </div>
+
+            <!-- TELA INICIAL (Start Screen) -->
+            <div id="start-screen" class="overlay-panel absolute inset-0 flex flex-col items-center justify-center p-5 text-center z-10">
+                <div class="animate-float mb-2">
+                    <span class="inline-block px-3 py-1 rounded-full text-xs font-display font-bold tracking-widest uppercase bg-fuchsia-500/20 text-fuchsia-300 border border-fuchsia-500/40">
+                        Edição Synthwave
+                    </span>
+                </div>
+                <h2 class="font-display text-3xl sm:text-5xl font-black tracking-tight text-white mb-2 neon-text-cyan">
+                    DESVIO NEON
+                </h2>
+                <p class="text-slate-300 text-xs sm:text-sm max-w-md mb-6 leading-relaxed">
+                    Pilote sua nave cibernética através da chuva de meteoros. Colete <span class="text-amber-300 font-semibold">Cristais de Energia</span> para aumentar seu multiplicador e use o <span class="text-cyan-300 font-semibold">Dash</span> para atravessar obstáculos com invencibilidade!
+                </p>
+
+                <!-- Seletor de Dificuldade -->
+                <div class="mb-6 w-full max-w-xs">
+                    <p class="text-[11px] font-display uppercase tracking-wider text-slate-400 mb-2">Selecione a Dificuldade</p>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button type="button" data-diff="easy" class="btn-diff py-2 px-2 rounded-xl font-display text-xs font-bold text-slate-300">
+                            FÁCIL
+                        </button>
+                        <button type="button" data-diff="normal" class="btn-diff active py-2 px-2 rounded-xl font-display text-xs font-bold text-slate-300">
+                            NORMAL
+                        </button>
+                        <button type="button" data-diff="hard" class="btn-diff py-2 px-2 rounded-xl font-display text-xs font-bold text-slate-300">
+                            DIFÍCIL
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Botão Jogar -->
+                <button id="btn-start" class="btn-arcade font-display text-base sm:text-lg font-bold tracking-wider text-white px-10 py-3.5 rounded-2xl uppercase mb-5">
+                    ▶ Iniciar Missão
+                </button>
+
+                <!-- Resumo Rápido de Controles -->
+                <div class="grid grid-cols-2 gap-3 text-left max-w-md w-full bg-slate-900/70 p-3 rounded-xl border border-slate-800 text-xs text-slate-300">
+                    <div>
+                        <span class="text-cyan-400 font-bold block mb-0.5">💻 Computador</span>
+                        <span>WASD / Setas ou Mouse</span><br>
+                        <span class="text-fuchsia-400">Espaço / Shift / Clique</span> = Dash
+                    </div>
+                    <div>
+                        <span class="text-cyan-400 font-bold block mb-0.5">📱 Celular / Touch</span>
+                        <span>Arraste o dedo na tela</span><br>
+                        <span class="text-fuchsia-400">Toque duplo ou Botão</span> = Dash
+                    </div>
+                </div>
+            </div>
+
+            <!-- TELA DE GAME OVER -->
+            <div id="gameover-screen" class="overlay-panel hidden absolute inset-0 flex flex-col items-center justify-center p-5 text-center z-20">
+                <div id="new-record-badge" class="hidden mb-2 px-4 py-1 rounded-full bg-amber-500/20 border border-amber-400 text-amber-300 font-display text-xs font-bold tracking-widest uppercase animate-bounce">
+                    ★ Novo Recorde Alcançado! ★
+                </div>
+                <h2 class="font-display text-3xl sm:text-5xl font-black text-rose-500 neon-text-magenta mb-2">
+                    FIM DE JOGO
+                </h2>
+                <p class="text-slate-400 text-xs sm:text-sm mb-6">Sua nave foi destruída pela tempestade geométrica.</p>
+
+                <!-- Estatísticas da Partida -->
+                <div class="grid grid-cols-2 gap-3 sm:gap-4 w-full max-w-sm mb-7">
+                    <div class="bg-slate-900/80 border border-cyan-500/30 p-3.5 rounded-2xl">
+                        <span class="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">Pontuação Final</span>
+                        <span id="final-score" class="font-display text-2xl sm:text-3xl font-black text-cyan-300 neon-text-cyan">0</span>
+                    </div>
+                    <div class="bg-slate-900/80 border border-amber-500/30 p-3.5 rounded-2xl">
+                        <span class="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">Melhor Recorde</span>
+                        <span id="final-highscore" class="font-display text-2xl sm:text-3xl font-black text-amber-300 neon-text-gold">0</span>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-center gap-3">
+                    <button id="btn-restart" class="btn-arcade font-display text-sm sm:text-base font-bold tracking-wider text-white px-8 py-3.5 rounded-2xl uppercase">
+                        ↻ Jogar Novamente
+                    </button>
+                    <button id="btn-menu" class="btn-diff font-display text-xs sm:text-sm font-bold tracking-wider text-slate-300 px-5 py-3.5 rounded-2xl uppercase hover:text-white">
+                        Menu
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Barra de Controles Inferior (Fora do Canvas, ideal para Mobile e acessibilidade) -->
+        <div class="w-full max-w-[900px] mt-3 flex items-center justify-between gap-3">
+            <div class="text-xs text-slate-400 hidden sm:flex items-center gap-4">
+                <span><kbd class="px-2 py-0.5 bg-slate-800 border border-slate-700 rounded text-cyan-300 font-mono">WASD</kbd> ou <kbd class="px-2 py-0.5 bg-slate-800 border border-slate-700 rounded text-cyan-300 font-mono">Setas</kbd> Mover</span>
+                <span><kbd class="px-2 py-0.5 bg-slate-800 border border-slate-700 rounded text-fuchsia-300 font-mono">ESPAÇO</kbd> Ativar Dash</span>
+            </div>
+
+            <!-- Botão Tátil de Dash para Mobile / Clique rápido -->
+            <button id="btn-mobile-dash" class="w-full sm:w-auto sm:ml-auto py-3 px-6 rounded-2xl font-display text-sm font-bold tracking-wider uppercase bg-gradient-to-r from-cyan-600/30 to-fuchsia-600/30 border border-cyan-400/50 text-cyan-200 active:scale-95 transition flex items-center justify-center gap-2 shadow-lg shadow-cyan-500/10">
+                <span>⚡</span>
+                <span id="mobile-dash-label">ATIVAR DASH</span>
+            </button>
+        </div>
+    </main>
+
+    <!-- Rodapé discreto -->
+    <footer class="w-full max-w-[900px] text-center mt-3 text-[11px] text-slate-500">
+        Desvio Neon • Áudio sintetizado em tempo real via Web Audio API
+    </footer>
+
+    <script>
+        /**
+         * ============================================================================
+         * DESVIO NEON (NEON DODGE & DASH)
+         * Jogo Arcade HTML5 Canvas 100% autocontido com Web Audio API
+         * ============================================================================
+         */
+
+        // --- 1. SISTEMA DE ÁUDIO SINTETIZADO (WEB AUDIO API) ---
+        class SoundFX {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContext) {
+                        this.ctx = new AudioContext();
+                    }
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggleMute() {
+                this.muted = !this.muted;
+                return this.muted;
+            }
+
+            // Som agudo e brilhante ao coletar cristal
+            playCrystal(combo = 1) {
+                if (this.muted) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                // Aumenta o tom conforme o multiplicador de combo
+                const baseFreq = 520 + Math.min(combo * 65, 600);
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(baseFreq, now);
+                osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.6, now + 0.14);
+
+                gain.gain.setValueAtTime(0.18, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.16);
+            }
+
+            // Som futurista de impulso (Dash)
+            playDash() {
+                if (this.muted) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(180, now);
+                osc.frequency.exponentialRampToValueAtTime(720, now + 0.18);
+
+                gain.gain.setValueAtTime(0.16, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.22);
+            }
+
+            // Som de impacto / perda de escudo
+            playHit() {
+                if (this.muted) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(150, now);
+                osc.frequency.exponentialRampToValueAtTime(42, now + 0.28);
+
+                gain.gain.setValueAtTime(0.25, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.3);
+            }
+
+            // Som descendente de Game Over
+            playGameOver() {
+                if (this.muted) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const notes = [320, 260, 200, 130];
+                notes.forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    const startTime = now + idx * 0.12;
+
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, startTime);
+                    osc.frequency.exponentialRampToValueAtTime(freq * 0.75, startTime + 0.14);
+
+                    gain.gain.setValueAtTime(0.22, startTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.15);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+
+                    osc.start(startTime);
+                    osc.stop(startTime + 0.15);
+                });
+            }
+        }
+
+        const sfx = new SoundFX();
+
+        // --- 2. CONFIGURAÇÕES E ESTADO DO JOGO ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const wrapper = document.getElementById('game-wrapper');
+
+        // Elementos de UI
+        const startScreen = document.getElementById('start-screen');
+        const gameoverScreen = document.getElementById('gameover-screen');
+        const hud = document.getElementById('hud');
+        const hudScore = document.getElementById('hud-score');
+        const hudCombo = document.getElementById('hud-combo');
+        const hudDashBar = document.getElementById('hud-dash-bar');
+        const hudLives = document.getElementById('hud-lives');
+        const hudDiffBadge = document.getElementById('hud-diff-badge');
+        const headerHighscore = document.getElementById('header-highscore');
+        const finalScoreEl = document.getElementById('final-score');
+        const finalHighscoreEl = document.getElementById('final-highscore');
+        const newRecordBadge = document.getElementById('new-record-badge');
+        const btnMobileDash = document.getElementById('btn-mobile-dash');
+        const mobileDashLabel = document.getElementById('mobile-dash-label');
+
+        // Parâmetros de dificuldade
+        const DIFFICULTIES = {
+            easy: {
+                label: 'FÁCIL',
+                spawnRate: 0.95,      // segundos entre meteoros
+                speedMult: 0.78,
+                lives: 4,
+                scoreMult: 0.8
+            },
+            normal: {
+                label: 'NORMAL',
+                spawnRate: 0.65,
+                speedMult: 1.0,
+                lives: 3,
+                scoreMult: 1.0
+            },
+            hard: {
+                label: 'DIFÍCIL',
+                spawnRate: 0.44,
+                speedMult: 1.32,
+                lives: 2,
+                scoreMult: 1.5
+            }
+        };
+
+        let currentDiff = 'normal';
+        let highScore = parseInt(localStorage.getItem('desvio_neon_highscore') || '0', 10);
+        headerHighscore.textContent = highScore;
+
+        // Estado global da partida
+        let gameState = 'MENU'; // 'MENU', 'PLAYING', 'GAMEOVER'
+        let animationFrameId = null;
+        let lastTime = 0;
+
+        // Variáveis da partida
+        let score = 0;
+        let combo = 1.0;
+        let lives = 3;
+        let maxLives = 3;
+        let elapsedTime = 0;
+        let spawnTimer = 0;
+        let crystalTimer = 0;
+        let screenShake = 0;
+        let gridOffset = 0;
+
+        // Jogador
+        const player = {
+            x: 0,
+            y: 0,
+            radius: 15,
+            speed: 440,
+            vx: 0,
+            vy: 0,
+            trail: [],
+            dashCooldown: 0,
+            dashMaxCooldown: 2.2, // segundos para recarregar
+            dashDuration: 0,
+            dashMaxDuration: 0.24, // segundos de invencibilidade e velocidade extra
+            invulnTimer: 0,
+            targetX: null,
+            targetY: null
+        };
+
+        // Entidades
+        let obstacles = [];
+        let crystals = [];
+        let particles = [];
+        let floatingTexts = [];
+
+        // Controles de Teclado
+        const keys = {
+            ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false,
+            w: false, a: false, s: false, d: false,
+            W: false, A: false, S: false, D: false
+        };
+
+        // --- 3. REDIMENSIONAMENTO RESPONSIVO DO CANVAS ---
+        function resizeCanvas() {
+            const rect = wrapper.getBoundingClientRect();
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            // Mantém o jogador dentro dos limites caso redimensione durante o jogo
+            if (gameState === 'PLAYING') {
+                player.x = Math.max(player.radius, Math.min(rect.width - player.radius, player.x));
+                player.y = Math.max(player.radius, Math.min(rect.height - player.radius, player.y));
+            } else {
+                player.x = rect.width / 2;
+                player.y = rect.height * 0.72;
+            }
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+
+        // --- 4. LÓGICA DE INICIALIZAÇÃO E HUD ---
+        function updateLivesUI() {
+            hudLives.innerHTML = '';
+            for (let i = 0; i < maxLives; i++) {
+                const active = i < lives;
+                const shield = document.createElement('span');
+                shield.className = active
+                    ? 'text-fuchsia-400 drop-shadow-[0_0_6px_rgba(255,0,127,0.8)] text-sm sm:text-base transition-transform scale-100'
+                    : 'text-slate-700 text-sm sm:text-base scale-90';
+                shield.textContent = '◆';
+                hudLives.appendChild(shield);
+            }
+        }
+
+        function startGame() {
+            sfx.init();
+            const cfg = DIFFICULTIES[currentDiff];
+            const width = wrapper.clientWidth;
+            const height = wrapper.clientHeight;
+
+            score = 0;
+            combo = 1.0;
+            lives = cfg.lives;
+            maxLives = cfg.lives;
+            elapsedTime = 0;
+            spawnTimer = 0;
+            crystalTimer = 1.2;
+            screenShake = 0;
+
+            player.x = width / 2;
+            player.y = height * 0.75;
+            player.vx = 0;
+            player.vy = 0;
+            player.trail = [];
+            player.dashCooldown = 0;
+            player.dashDuration = 0;
+            player.invulnTimer = 0;
+            player.targetX = null;
+            player.targetY = null;
+
+            obstacles = [];
+            crystals = [];
+            particles = [];
+            floatingTexts = [];
+
+            // Gera alguns cristais iniciais para incentivar o movimento
+            spawnCrystal();
+            spawnCrystal();
+
+            // Atualiza UI
+            hudDiffBadge.textContent = cfg.label;
+            hudScore.textContent = '0';
+            hudCombo.textContent = '1.0x';
+            updateLivesUI();
+
+            startScreen.classList.add('hidden');
+            gameoverScreen.classList.add('hidden');
+            hud.classList.remove('hidden');
+
+            gameState = 'PLAYING';
+            lastTime = performance.now();
+        }
+
+        function triggerGameOver() {
+            gameState = 'GAMEOVER';
+            sfx.playGameOver();
+            screenShake = 18;
+
+            const finalVal = Math.floor(score);
+            finalScoreEl.textContent = finalVal;
+
+            let isNewRecord = false;
+            if (finalVal > highScore) {
+                highScore = finalVal;
+                localStorage.setItem('desvio_neon_highscore', highScore.toString());
+                headerHighscore.textContent = highScore;
+                isNewRecord = true;
+            }
+
+            finalHighscoreEl.textContent = highScore;
+            if (isNewRecord && finalVal > 0) {
+                newRecordBadge.classList.remove('hidden');
+            } else {
+                newRecordBadge.classList.add('hidden');
+            }
+
+            hud.classList.add('hidden');
+            gameoverScreen.classList.remove('hidden');
+        }
+
+        // --- 5. HABILIDADE DE DASH E EFEITOS ---
+        function activateDash() {
+            if (gameState !== 'PLAYING') return;
+            if (player.dashCooldown > 0 || player.dashDuration > 0) return;
+
+            player.dashDuration = player.dashMaxDuration;
+            player.dashCooldown = player.dashMaxCooldown;
+            screenShake = 6;
+            sfx.playDash();
+
+            // Explosão de partículas ciano no início do Dash
+            createExplosion(player.x, player.y, '#00f3ff', 18, 260);
+            addFloatingText(player.x, player.y - 20, 'DASH!', '#00f3ff');
+        }
+
+        function createExplosion(x, y, color, count = 15, maxSpeed = 200) {
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 40 + Math.random() * maxSpeed;
+                particles.push({
+                    x,
+                    y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    size: 2 + Math.random() * 3.5,
+                    color,
+                    alpha: 1,
+                    decay: 1.5 + Math.random() * 1.5
+                });
+            }
+        }
+
+        function addFloatingText(x, y, text, color) {
+            floatingTexts.push({
+                x,
+                y,
+                text,
+                color,
+                alpha: 1,
+                vy: -45
+            });
+        }
+
+        // --- 6. GERAÇÃO DE OBSTÁCULOS E CRISTAIS ---
+        function spawnObstacle() {
+            const width = wrapper.clientWidth;
+            const cfg = DIFFICULTIES[currentDiff];
+            const difficultyRamp = 1 + Math.min(elapsedTime * 0.015, 1.35);
+
+            const radius = 14 + Math.random() * 18;
+            const x = radius + Math.random() * (width - radius * 2);
+            const y = -radius - 10;
+
+            // Alguns meteoros têm leve movimento diagonal para tornar o desvio dinâmico
+            const baseSpeed = (190 + Math.random() * 150) * cfg.speedMult * difficultyRamp;
+            const vx = (Math.random() - 0.5) * 95 * cfg.speedMult;
+
+            // Formas geométricas: triângulo (3), losango/quadrado (4), pentágono (5), hexágono (6)
+            const sides = [3, 4, 5, 6][Math.floor(Math.random() * 4)];
+            const colors = ['#ff007f', '#ff2a6d', '#d946ef', '#f43f5e'];
+            const color = colors[Math.floor(Math.random() * colors.length)];
+
+            obstacles.push({
+                x,
+                y,
+                vx,
+                vy: baseSpeed,
+                radius,
+                sides,
+                angle: Math.random() * Math.PI * 2,
+                rotSpeed: (Math.random() - 0.5) * 4.5,
+                color
+            });
+        }
+
+        function spawnCrystal() {
+            const width = wrapper.clientWidth;
+            const height = wrapper.clientHeight;
+            const margin = 35;
+
+            crystals.push({
+                x: margin + Math.random() * (width - margin * 2),
+                y: margin + Math.random() * (height * 0.78 - margin),
+                radius: 11,
+                pulse: Math.random() * Math.PI * 2,
+                life: 9.0 // Desaparece se demorar muito para pegar
+            });
+        }
+
+        // --- 7. ATUALIZAÇÃO DA LÓGICA (UPDATE LOOP) ---
+        function update(dt) {
+            const width = wrapper.clientWidth;
+            const height = wrapper.clientHeight;
+
+            // Animação contínua da grade synthwave de fundo
+            gridOffset = (gridOffset + (gameState === 'PLAYING' ? 95 : 35) * dt) % 40;
+
+            // Reduz tremor de tela
+            if (screenShake > 0) {
+                screenShake = Math.max(0, screenShake - 45 * dt);
+            }
+
+            // Atualiza partículas mesmo fora do estado PLAYING (para explosão de game over)
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.alpha -= p.decay * dt;
+                if (p.alpha <= 0) particles.splice(i, 1);
+            }
+
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                const ft = floatingTexts[i];
+                ft.y += ft.vy * dt;
+                ft.alpha -= 1.1 * dt;
+                if (ft.alpha <= 0) floatingTexts.splice(i, 1);
+            }
+
+            if (gameState !== 'PLAYING') return;
+
+            const cfg = DIFFICULTIES[currentDiff];
+            elapsedTime += dt;
+
+            // Pontuação passiva por sobrevivência
+            score += dt * 18 * combo * cfg.scoreMult;
+
+            // Timers do Jogador
+            if (player.dashCooldown > 0) {
+                player.dashCooldown = Math.max(0, player.dashCooldown - dt);
+            }
+            if (player.dashDuration > 0) {
+                player.dashDuration = Math.max(0, player.dashDuration - dt);
+            }
+            if (player.invulnTimer > 0) {
+                player.invulnTimer = Math.max(0, player.invulnTimer - dt);
+            }
+
+            // Atualiza barra de Dash na HUD e botão mobile
+            const dashReadyRatio = 1 - (player.dashCooldown / player.dashMaxCooldown);
+            hudDashBar.style.width = `${Math.round(dashReadyRatio * 100)}%`;
+
+            if (dashReadyRatio >= 1) {
+                btnMobileDash.classList.add('border-cyan-400', 'text-white', 'shadow-cyan-500/30');
+                btnMobileDash.classList.remove('opacity-60');
+                mobileDashLabel.textContent = '⚡ DASH PRONTO';
+            } else {
+                btnMobileDash.classList.remove('border-cyan-400', 'text-white', 'shadow-cyan-500/30');
+                btnMobileDash.classList.add('opacity-60');
+                mobileDashLabel.textContent = `RECARREGANDO (${Math.ceil(player.dashCooldown)}s)`;
+            }
+
+            // Movimento do Jogador (Teclado tem prioridade, senão segue alvo do toque/mouse)
+            let moveX = 0;
+            let moveY = 0;
+
+            if (keys.ArrowLeft || keys.a || keys.A) moveX -= 1;
+            if (keys.ArrowRight || keys.d || keys.D) moveX += 1;
+            if (keys.ArrowUp || keys.w || keys.W) moveY -= 1;
+            if (keys.ArrowDown || keys.s || keys.S) moveY += 1;
+
+            const currentSpeed = player.dashDuration > 0 ? player.speed * 2.15 : player.speed;
+
+            if (moveX !== 0 || moveY !== 0) {
+                // Cancela alvo de toque se usar teclado
+                player.targetX = null;
+                player.targetY = null;
+
+                const len = Math.hypot(moveX, moveY);
+                moveX /= len;
+                moveY /= len;
+
+                player.x += moveX * currentSpeed * dt;
+                player.y += moveY * currentSpeed * dt;
+            } else if (player.targetX !== null && player.targetY !== null) {
+                const dx = player.targetX - player.x;
+                const dy = player.targetY - player.y;
+                const dist = Math.hypot(dx, dy);
+
+                if (dist > 4) {
+                    const step = Math.min(dist, currentSpeed * 1.25 * dt);
+                    player.x += (dx / dist) * step;
+                    player.y += (dy / dist) * step;
+                }
+            }
+
+            // Limites da arena
+            player.x = Math.max(player.radius, Math.min(width - player.radius, player.x));
+            player.y = Math.max(player.radius, Math.min(height - player.radius, player.y));
+
+            // Rastro luminoso (Trail)
+            player.trail.push({
+                x: player.x,
+                y: player.y,
+                isDash: player.dashDuration > 0,
+                alpha: 0.75
+            });
+            if (player.trail.length > (player.dashDuration > 0 ? 18 : 11)) {
+                player.trail.shift();
+            }
+            player.trail.forEach(t => t.alpha *= 0.9);
+
+            // Spawn de meteoros (acelera gradualmente com o tempo)
+            spawnTimer -= dt;
+            const currentSpawnInterval = Math.max(0.18, cfg.spawnRate - elapsedTime * 0.004);
+            if (spawnTimer <= 0) {
+                spawnObstacle();
+                spawnTimer = currentSpawnInterval;
+            }
+
+            // Spawn de cristais de energia
+            crystalTimer -= dt;
+            if (crystalTimer <= 0 && crystals.length < 3) {
+                spawnCrystal();
+                crystalTimer = 2.6;
+            }
+
+            // Atualiza Cristais e verifica coleta
+            for (let i = crystals.length - 1; i >= 0; i--) {
+                const c = crystals[i];
+                c.pulse += dt * 5;
+                c.life -= dt;
+
+                if (c.life <= 0) {
+                    crystals.splice(i, 1);
+                    continue;
+                }
+
+                const dist = Math.hypot(player.x - c.x, player.y - c.y);
+                if (dist < player.radius + c.radius + 4) {
+                    // Cristal coletado!
+                    combo = Math.min(10.0, +(combo + 0.5).toFixed(1));
+                    const pts = Math.round(100 * combo * cfg.scoreMult);
+                    score += pts;
+
+                    sfx.playCrystal(combo);
+                    createExplosion(c.x, c.y, '#ffd700', 14, 180);
+                    addFloatingText(c.x, c.y - 10, `+${pts}`, '#ffd700');
+
+                    crystals.splice(i, 1);
+                }
+            }
+
+            // Atualiza Obstáculos e verifica colisões
+            const isInvincible = player.dashDuration > 0 || player.invulnTimer > 0;
+
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+                const obs = obstacles[i];
+                obs.x += obs.vx * dt;
+                obs.y += obs.vy * dt;
+                obs.angle += obs.rotSpeed * dt;
+
+                // Rebate nas paredes laterais
+                if (obs.x < obs.radius) {
+                    obs.x = obs.radius;
+                    obs.vx *= -1;
+                } else if (obs.x > width - obs.radius) {
+                    obs.x = width - obs.radius;
+                    obs.vx *= -1;
+                }
+
+                // Remove se saiu por baixo
+                if (obs.y - obs.radius > height + 20) {
+                    obstacles.splice(i, 1);
+                    continue;
+                }
+
+                // Verifica colisão circular
+                const dist = Math.hypot(player.x - obs.x, player.y - obs.y);
+                if (dist < player.radius + obs.radius * 0.85) {
+                    if (player.dashDuration > 0) {
+                        // Durante o Dash, o jogador destrói o meteoro e ganha bônus!
+                        const smashPts = Math.round(50 * combo);
+                        score += smashPts;
+                        createExplosion(obs.x, obs.y, obs.color, 16, 220);
+                        addFloatingText(obs.x, obs.y, `SMASH +${smashPts}`, '#00f3ff');
+                        obstacles.splice(i, 1);
+                    } else if (!isInvincible) {
+                        // Sofreu dano!
+                        lives -= 1;
+                        combo = 1.0; // Reseta multiplicador
+                        player.invulnTimer = 1.4; // Invulnerabilidade temporária pós-dano
+                        screenShake = 14;
+                        sfx.playHit();
+
+                        createExplosion(player.x, player.y, '#ff007f', 24, 250);
+                        addFloatingText(player.x, player.y - 18, 'ESCUDO DANIFICADO!', '#ff007f');
+                        updateLivesUI();
+                        obstacles.splice(i, 1);
+
+                        if (lives <= 0) {
+                            createExplosion(player.x, player.y, '#00f3ff', 35, 320);
+                            triggerGameOver();
+                            return;
+                        }
+                    }
+                }
+            }
+
+            // Atualiza textos da HUD
+            hudScore.textContent = Math.floor(score);
+            hudCombo.textContent = `${combo.toFixed(1)}x`;
+        }
+
+        // --- 8. RENDERIZAÇÃO GRÁFICA (DRAW LOOP) ---
+        function drawPolygon(x, y, radius, sides, angle, strokeColor, fillColor, lineWidth = 2.5) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(angle);
+            ctx.beginPath();
+            for (let i = 0; i < sides; i++) {
+                const theta = (i / sides) * Math.PI * 2;
+                const px = Math.cos(theta) * radius;
+                const py = Math.sin(theta) * radius;
+                if (i === 0) ctx.moveTo(px, py);
+                else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+            if (fillColor) {
+                ctx.fillStyle = fillColor;
+                ctx.fill();
+            }
+            ctx.strokeStyle = strokeColor;
+            ctx.lineWidth = lineWidth;
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function draw() {
+            const width = wrapper.clientWidth;
+            const height = wrapper.clientHeight;
+
+            ctx.save();
+
+            // Aplica tremor de tela (Screen Shake)
+            if (screenShake > 0) {
+                const dx = (Math.random() - 0.5) * screenShake;
+                const dy = (Math.random() - 0.5) * screenShake;
+                ctx.translate(dx, dy);
+            }
+
+            // Fundo escuro profundo
+            ctx.fillStyle = '#05030c';
+            ctx.fillRect(0, 0, width, height);
+
+            // Grade Synthwave em movimento
+            ctx.strokeStyle = 'rgba(138, 43, 226, 0.14)';
+            ctx.lineWidth = 1;
+            const gridSize = 40;
+
+            for (let x = 0; x <= width; x += gridSize) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, height);
+                ctx.stroke();
+            }
+            for (let y = gridOffset - gridSize; y <= height; y += gridSize) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(width, y);
+                ctx.stroke();
+            }
+
+            // Vinheta suave nas bordas
+            const grad = ctx.createRadialGradient(width / 2, height / 2, width * 0.2, width / 2, height / 2, width * 0.75);
+            grad.addColorStop(0, 'rgba(5, 3, 12, 0)');
+            grad.addColorStop(1, 'rgba(5, 3, 12, 0.65)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, width, height);
+
+            // Desenha Cristais de Energia (Dourados)
+            crystals.forEach(c => {
+                const pulseScale = 1 + Math.sin(c.pulse) * 0.15;
+                ctx.save();
+                ctx.shadowColor = '#ffd700';
+                ctx.shadowBlur = 16;
+                drawPolygon(
+                    c.x,
+                    c.y,
+                    c.radius * pulseScale,
+                    4,
+                    c.pulse * 0.4,
+                    '#fff3a1',
+                    'rgba(255, 215, 0, 0.35)',
+                    2
+                );
+                // Núcleo brilhante
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(c.x, c.y, 3, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            // Desenha Obstáculos / Meteoros Geométricos
+            obstacles.forEach(obs => {
+                ctx.save();
+                ctx.shadowColor = obs.color;
+                ctx.shadowBlur = 14;
+                drawPolygon(
+                    obs.x,
+                    obs.y,
+                    obs.radius,
+                    obs.sides,
+                    obs.angle,
+                    obs.color,
+                    'rgba(255, 0, 127, 0.16)',
+                    2.5
+                );
+                // Detalhe interno geométrico
+                drawPolygon(
+                    obs.x,
+                    obs.y,
+                    obs.radius * 0.5,
+                    obs.sides,
+                    -obs.angle,
+                    'rgba(255, 255, 255, 0.45)',
+                    null,
+                    1
+                );
+                ctx.restore();
+            });
+
+            // Desenha Jogador (se estiver jogando ou no menu como demonstração)
+            if (gameState !== 'GAMEOVER') {
+                // Rastro (Trail)
+                player.trail.forEach((t, idx) => {
+                    const ratio = (idx + 1) / player.trail.length;
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.arc(t.x, t.y, player.radius * ratio * 0.85, 0, Math.PI * 2);
+                    ctx.fillStyle = t.isDash
+                        ? `rgba(0, 243, 255, ${t.alpha * 0.55})`
+                        : `rgba(138, 43, 226, ${t.alpha * 0.4})`;
+                    ctx.fill();
+                    ctx.restore();
+                });
+
+                // Pisca se estiver invulnerável pós-dano
+                const blink = player.invulnTimer > 0 && Math.floor(player.invulnTimer * 16) % 2 === 0;
+
+                if (!blink) {
+                    ctx.save();
+                    const isDashing = player.dashDuration > 0;
+                    const mainColor = isDashing ? '#ffffff' : '#00f3ff';
+
+                    ctx.shadowColor = '#00f3ff';
+                    ctx.shadowBlur = isDashing ? 28 : 18;
+
+                    // Aura externa de escudo/dash
+                    if (isDashing) {
+                        ctx.beginPath();
+                        ctx.arc(player.x, player.y, player.radius + 8, 0, Math.PI * 2);
+                        ctx.strokeStyle = 'rgba(0, 243, 255, 0.85)';
+                        ctx.lineWidth = 2.5;
+                        ctx.stroke();
+                    }
+
+                    // Corpo triangular estilizado da nave
+                    ctx.translate(player.x, player.y);
+                    ctx.beginPath();
+                    ctx.moveTo(0, -player.radius - 3);
+                    ctx.lineTo(player.radius * 0.9, player.radius * 0.85);
+                    ctx.lineTo(0, player.radius * 0.45);
+                    ctx.lineTo(-player.radius * 0.9, player.radius * 0.85);
+                    ctx.closePath();
+
+                    ctx.fillStyle = isDashing ? 'rgba(0, 243, 255, 0.8)' : 'rgba(0, 243, 255, 0.25)';
+                    ctx.fill();
+                    ctx.strokeStyle = mainColor;
+                    ctx.lineWidth = 2.5;
+                    ctx.stroke();
+
+                    // Núcleo de energia da nave
+                    ctx.beginPath();
+                    ctx.arc(0, 1, 4, 0, Math.PI * 2);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fill();
+
+                    ctx.restore();
+                }
+            }
+
+            // Desenha Partículas
+            particles.forEach(p => {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, p.alpha);
+                ctx.fillStyle = p.color;
+                ctx.shadowColor = p.color;
+                ctx.shadowBlur = 8;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            // Desenha Textos Flutuantes (+100, DASH!, etc.)
+            floatingTexts.forEach(ft => {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, ft.alpha);
+                ctx.font = 'bold 14px "Orbitron", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillStyle = ft.color;
+                ctx.shadowColor = ft.color;
+                ctx.shadowBlur = 8;
+                ctx.fillText(ft.text, ft.x, ft.y);
+                ctx.restore();
+            });
+
+            ctx.restore();
+        }
+
+        // --- 9. LOOP PRINCIPAL ---
+        function gameLoop(timestamp) {
+            const dt = Math.min((timestamp - lastTime) / 1000, 0.1); // Limita dt para evitar saltos ao trocar de aba
+            lastTime = timestamp;
+
+            update(dt);
+            draw();
+
+            animationFrameId = requestAnimationFrame(gameLoop);
+        }
+
+        // --- 10. EVENTOS DE ENTRADA (TECLADO, MOUSE E TOUCH) ---
+        window.addEventListener('keydown', (e) => {
+            if (e.key in keys) {
+                keys[e.key] = true;
+            }
+            if (e.code === 'Space' || e.key === 'Shift') {
+                if (gameState === 'PLAYING') {
+                    e.preventDefault();
+                    activateDash();
+                }
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.key in keys) {
+                keys[e.key] = false;
+            }
+        });
+
+        // Controles de Mouse no Canvas
+        let isMouseDown = false;
+        canvas.addEventListener('mousedown', (e) => {
+            if (gameState !== 'PLAYING') return;
+            isMouseDown = true;
+            const rect = canvas.getBoundingClientRect();
+            player.targetX = e.clientX - rect.left;
+            player.targetY = e.clientY - rect.top;
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (!isMouseDown || gameState !== 'PLAYING') return;
+            const rect = canvas.getBoundingClientRect();
+            player.targetX = e.clientX - rect.left;
+            player.targetY = e.clientY - rect.top;
+        });
+
+        window.addEventListener('mouseup', () => {
+            isMouseDown = false;
+        });
+
+        canvas.addEventListener('dblclick', (e) => {
+            if (gameState === 'PLAYING') {
+                e.preventDefault();
+                activateDash();
+            }
+        });
+
+        // Controles de Toque (Touchscreen Mobile)
+        let lastTapTime = 0;
+
+        canvas.addEventListener('touchstart', (e) => {
+            if (gameState !== 'PLAYING') return;
+            e.preventDefault();
+
+            // Detecta toque duplo para ativar Dash
+            const now = Date.now();
+            if (now - lastTapTime < 280) {
+                activateDash();
+            }
+            lastTapTime = now;
+
+            const touch = e.touches[0];
+            const rect = canvas.getBoundingClientRect();
+            player.targetX = touch.clientX - rect.left;
+            // Pequeno deslocamento acima do dedo para o jogador enxergar a nave
+            player.targetY = (touch.clientY - rect.top) - 24;
+        }, { passive: false });
+
+        canvas.addEventListener('touchmove', (e) => {
+            if (gameState !== 'PLAYING') return;
+            e.preventDefault();
+            const touch = e.touches[0];
+            const rect = canvas.getBoundingClientRect();
+            player.targetX = touch.clientX - rect.left;
+            player.targetY = (touch.clientY - rect.top) - 24;
+        }, { passive: false });
+
+        // Botões da Interface
+        document.querySelectorAll('.btn-diff[data-diff]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.btn-diff[data-diff]').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentDiff = btn.getAttribute('data-diff');
+            });
+        });
+
+        document.getElementById('btn-start').addEventListener('click', startGame);
+        document.getElementById('btn-restart').addEventListener('click', startGame);
+
+        document.getElementById('btn-menu').addEventListener('click', () => {
+            gameState = 'MENU';
+            gameoverScreen.classList.add('hidden');
+            hud.classList.add('hidden');
+            startScreen.classList.remove('hidden');
+        });
+
+        btnMobileDash.addEventListener('click', (e) => {
+            e.preventDefault();
+            activateDash();
+        });
+
+        // Controle de Áudio (Mute / Unmute)
+        const btnMute = document.getElementById('btn-mute');
+        const iconSoundOn = document.getElementById('icon-sound-on');
+        const iconSoundOff = document.getElementById('icon-sound-off');
+
+        btnMute.addEventListener('click', () => {
+            const isMuted = sfx.toggleMute();
+            if (isMuted) {
+                iconSoundOn.classList.add('hidden');
+                iconSoundOff.classList.remove('hidden');
+            } else {
+                iconSoundOff.classList.add('hidden');
+                iconSoundOn.classList.remove('hidden');
+                sfx.playCrystal(1);
+            }
+        });
+
+        // --- 11. INICIALIZAÇÃO AO CARREGAR A PÁGINA ---
+        window.onload = function () {
+            resizeCanvas();
+            lastTime = performance.now();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>

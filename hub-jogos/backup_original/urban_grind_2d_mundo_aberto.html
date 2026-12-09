@@ -1,0 +1,2317 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Urban Grind 2D - Jogo de Skate</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,600;0,700;1,700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #140e29;
+            font-family: 'Inter', sans-serif;
+            color: #ffffff;
+        }
+
+        #gameCanvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+
+        #ui-layer {
+            position: fixed;
+            inset: 0;
+            z-index: 10;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 16px 20px;
+        }
+
+        .hud-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 12px;
+        }
+
+        .hud-center {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .zone-pill {
+            background: rgba(18, 16, 28, 0.78);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            border-radius: 999px;
+            padding: 4px 14px;
+            font-family: 'Chakra Petch', sans-serif;
+            font-size: 0.78rem;
+            font-weight: 700;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            color: #e5e2f5;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+        }
+
+        .tapes-badge {
+            color: #ffcc00;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .score-box {
+            background: rgba(18, 16, 28, 0.72);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 14px;
+            padding: 10px 16px;
+            min-width: 130px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+        }
+
+        .score-label {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 1.2px;
+            color: #a8a2c8;
+            font-weight: 700;
+        }
+
+        .score-value {
+            font-family: 'Chakra Petch', sans-serif;
+            font-size: 1.65rem;
+            font-weight: 700;
+            color: #ffcc00;
+            line-height: 1.1;
+        }
+
+        #combo-container {
+            text-align: center;
+            opacity: 0;
+            transform: translateY(-10px) scale(0.92);
+            transition: opacity 0.2s ease, transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        #combo-container.active {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+
+        #combo-points {
+            font-family: 'Chakra Petch', sans-serif;
+            font-style: italic;
+            font-size: 2rem;
+            font-weight: 700;
+            color: #00f2fe;
+            text-shadow: 0 3px 12px rgba(0, 242, 254, 0.55);
+            line-height: 1;
+        }
+
+        #combo-tricks {
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: #ffffff;
+            background: rgba(255, 42, 133, 0.85);
+            padding: 3px 10px;
+            border-radius: 999px;
+            display: inline-block;
+            margin-top: 4px;
+            box-shadow: 0 4px 12px rgba(255, 42, 133, 0.4);
+        }
+
+        .hud-right {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        #sound-btn {
+            pointer-events: auto;
+            background: rgba(18, 16, 28, 0.72);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            color: #fff;
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: transform 0.15s ease, background 0.15s ease;
+        }
+
+        #sound-btn:hover {
+            background: rgba(255, 255, 255, 0.15);
+            transform: scale(1.05);
+        }
+
+        .overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 20;
+            background: radial-gradient(circle at center, rgba(28, 19, 54, 0.86) 0%, rgba(12, 9, 24, 0.95) 100%);
+            backdrop-filter: blur(6px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            text-align: center;
+            pointer-events: auto;
+            transition: opacity 0.25s ease;
+        }
+
+        .overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .title-logo {
+            font-family: 'Chakra Petch', sans-serif;
+            font-style: italic;
+            font-size: clamp(2.8rem, 8vw, 5rem);
+            font-weight: 700;
+            line-height: 0.95;
+            background: linear-gradient(135deg, #ffcc00 0%, #ff5e3a 50%, #ff2a85 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 6px 20px rgba(255, 94, 58, 0.4));
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            color: #c5bfe6;
+            font-size: 1rem;
+            max-width: 480px;
+            margin-bottom: 24px;
+        }
+
+        .controls-card {
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 16px;
+            padding: 16px 22px;
+            margin-bottom: 28px;
+            max-width: 600px;
+            width: 100%;
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px 18px;
+            text-align: left;
+            font-size: 0.85rem;
+        }
+
+        .control-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #e5e2f5;
+        }
+
+        .key-badge {
+            background: rgba(255, 255, 255, 0.14);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            border-radius: 6px;
+            padding: 2px 7px;
+            font-family: 'Chakra Petch', sans-serif;
+            font-weight: 700;
+            font-size: 0.75rem;
+            color: #ffcc00;
+            white-space: nowrap;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #ff5e3a 0%, #ff2a85 100%);
+            color: #ffffff;
+            border: none;
+            border-radius: 14px;
+            padding: 15px 42px;
+            font-family: 'Chakra Petch', sans-serif;
+            font-size: 1.3rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            cursor: pointer;
+            box-shadow: 0 10px 28px rgba(255, 42, 133, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.3);
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px) scale(1.03);
+            box-shadow: 0 14px 34px rgba(255, 42, 133, 0.6);
+        }
+
+        .btn-primary:active {
+            transform: translateY(1px) scale(0.98);
+        }
+
+        #touch-controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            width: 100%;
+            gap: 12px;
+            pointer-events: none;
+        }
+
+        .touch-group {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            pointer-events: auto;
+        }
+
+        .touch-group.hidden {
+            display: none;
+        }
+
+        .touch-btn {
+            background: rgba(18, 16, 28, 0.72);
+            backdrop-filter: blur(8px);
+            border: 1.5px solid rgba(255, 255, 255, 0.22);
+            color: #ffffff;
+            border-radius: 16px;
+            padding: 12px 14px;
+            min-width: 60px;
+            min-height: 58px;
+            font-family: 'Chakra Petch', sans-serif;
+            font-weight: 700;
+            font-size: 0.9rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+            transition: transform 0.08s ease, background 0.1s ease;
+        }
+
+        .touch-btn small {
+            font-family: 'Inter', sans-serif;
+            font-size: 0.62rem;
+            color: #a8a2c8;
+            font-weight: 600;
+            margin-top: 2px;
+        }
+
+        .touch-btn.pressed, .touch-btn:active {
+            transform: scale(0.92);
+            background: rgba(0, 242, 254, 0.32);
+            border-color: #00f2fe;
+        }
+
+        .btn-jump {
+            background: linear-gradient(135deg, rgba(255, 94, 58, 0.85), rgba(255, 42, 133, 0.85));
+            border-color: rgba(255, 255, 255, 0.4);
+            min-width: 78px;
+        }
+
+        .btn-grind {
+            background: rgba(255, 204, 0, 0.22);
+            border-color: rgba(255, 204, 0, 0.55);
+        }
+
+        .btn-balance {
+            min-width: 72px;
+            font-size: 1.3rem;
+            background: rgba(0, 242, 254, 0.22);
+            border-color: #00f2fe;
+        }
+
+        .btn-move {
+            min-width: 66px;
+            font-size: 1.2rem;
+            background: rgba(255, 255, 255, 0.14);
+            border-color: rgba(255, 255, 255, 0.3);
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        @media (max-width: 640px) {
+            .controls-card {
+                grid-template-columns: 1fr;
+                padding: 12px 16px;
+                font-size: 0.8rem;
+            }
+            .touch-btn {
+                min-width: 52px;
+                min-height: 52px;
+                padding: 8px 10px;
+                font-size: 0.8rem;
+            }
+            .btn-jump {
+                min-width: 68px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+
+<div id="ui-layer">
+    <!-- Barra Superior (HUD) -->
+    <div class="hud-top">
+        <div class="score-box">
+            <div class="score-label">Pontos</div>
+            <div class="score-value" id="scoreDisplay">0</div>
+        </div>
+
+        <div class="hud-center">
+            <div class="zone-pill">
+                <span id="zoneNameDisplay">PLAZA CENTRAL</span>
+                <span style="opacity: 0.35;">|</span>
+                <span class="tapes-badge" id="tapesDisplay">📼 0/8</span>
+            </div>
+            <div id="combo-container">
+                <div id="combo-points">0 x1</div>
+                <div id="combo-tricks">Ollie</div>
+            </div>
+        </div>
+
+        <div class="hud-right">
+            <div class="score-box" style="text-align: right;">
+                <div class="score-label">Melhor Combo</div>
+                <div class="score-value" id="highScoreDisplay" style="color: #00f2fe;">0</div>
+            </div>
+            <button id="sound-btn" title="Alternar Som" aria-label="Alternar Som">
+                <svg id="sound-on-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+                </svg>
+                <svg id="sound-off-icon" class="hidden" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                    <line x1="23" y1="9" x2="17" y2="15"></line>
+                    <line x1="17" y1="9" x2="23" y2="15"></line>
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- Tela Inicial -->
+    <div class="overlay" id="startScreen">
+        <div class="title-logo">URBAN GRIND</div>
+        <div class="subtitle">Explore um skatepark e cidade em mundo aberto! Vá para esquerda ou direita, suba em telhados, drope no half-pipe e colete as 8 fitas secretas.</div>
+
+        <div class="controls-card">
+            <div class="control-item"><span class="key-badge">← / →</span> ou <span class="key-badge">A / D</span> Remar / Virar / Equilíbrio</div>
+            <div class="control-item"><span class="key-badge">ESPAÇO / ↑ / W</span> Pular (Segure p/ mais altura)</div>
+            <div class="control-item"><span class="key-badge">↓ / S</span> Grind no Rail / Manual no Chão</div>
+            <div class="control-item"><span class="key-badge">Z</span> Kickflip &nbsp;|&nbsp; <span class="key-badge">X</span> Heelflip</div>
+            <div class="control-item"><span class="key-badge">C</span> Shuvit &nbsp;|&nbsp; <span class="key-badge">V</span> 360 Flip</div>
+            <div class="control-item"><span class="key-badge">Q / E</span> Girar 180° no Ar</div>
+        </div>
+
+        <button class="btn-primary" id="startBtn">Explorar Mundo Aberto</button>
+    </div>
+
+    <!-- Controles Touch para Mobile / Tablet -->
+    <div id="touch-controls">
+        <!-- Lado Esquerdo: Direção (Esquerda/Direita) -->
+        <div class="touch-group" id="move-touch-group">
+            <button class="touch-btn btn-move" id="btnMoveLeft">◀<small>ESQ</small></button>
+            <button class="touch-btn btn-move" id="btnMoveRight">▶<small>DIR</small></button>
+        </div>
+
+        <!-- Centro: Manobras Aéreas -->
+        <div class="touch-group" id="tricks-touch-group">
+            <button class="touch-btn" data-action="kickflip">FLIP<small>[Z]</small></button>
+            <button class="touch-btn" data-action="heelflip">HEEL<small>[X]</small></button>
+            <button class="touch-btn" data-action="shuvit">SHUV<small>[C]</small></button>
+            <button class="touch-btn" data-action="tre">360<small>[V]</small></button>
+        </div>
+
+        <!-- Lado Direito: Grind/Manual e Pulo -->
+        <div class="touch-group">
+            <button class="touch-btn btn-grind" data-action="grind">GRIND<small>MANUAL [↓]</small></button>
+            <button class="touch-btn btn-jump" data-action="jump">OLLIE<small>[ESPAÇO]</small></button>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * URBAN GRIND 2D - OPEN WORLD EDITION
+ * Mundo aberto contínuo com 4 zonas interconectadas, navegação livre (esquerda/direita),
+ * multi-níveis (chão, plataformas, telhados), half-pipe, gaps, fitas colecionáveis e minimapa.
+ */
+
+// ==========================================
+// 1. SISTEMA DE ÁUDIO SINTETIZADO (WEB AUDIO)
+// ==========================================
+class SoundEngine {
+    constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.rollNode = null;
+        this.rollGain = null;
+        this.rollFilter = null;
+        this.grindNode = null;
+        this.grindGain = null;
+        this.initialized = false;
+    }
+
+    init() {
+        if (this.initialized) return;
+        try {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AudioContext();
+            this.setupContinuousSounds();
+            this.initialized = true;
+        } catch (e) {
+            console.warn("Web Audio API não suportada:", e);
+        }
+    }
+
+    setupContinuousSounds() {
+        const bufferSize = this.ctx.sampleRate * 2;
+        const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const output = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+            output[i] = Math.random() * 2 - 1;
+        }
+
+        // Som das rodinhas no asfalto
+        this.rollNode = this.ctx.createBufferSource();
+        this.rollNode.buffer = noiseBuffer;
+        this.rollNode.loop = true;
+
+        this.rollFilter = this.ctx.createBiquadFilter();
+        this.rollFilter.type = 'bandpass';
+        this.rollFilter.frequency.value = 180;
+        this.rollFilter.Q.value = 1.4;
+
+        this.rollGain = this.ctx.createGain();
+        this.rollGain.gain.value = 0;
+
+        this.rollNode.connect(this.rollFilter);
+        this.rollFilter.connect(this.rollGain);
+        this.rollGain.connect(this.ctx.destination);
+        this.rollNode.start();
+
+        // Som metálico do Grind
+        this.grindNode = this.ctx.createBufferSource();
+        this.grindNode.buffer = noiseBuffer;
+        this.grindNode.loop = true;
+
+        const grindFilter = this.ctx.createBiquadFilter();
+        grindFilter.type = 'bandpass';
+        grindFilter.frequency.value = 2650;
+        grindFilter.Q.value = 4.5;
+
+        this.grindGain = this.ctx.createGain();
+        this.grindGain.gain.value = 0;
+
+        this.grindNode.connect(grindFilter);
+        grindFilter.connect(this.grindGain);
+        this.grindGain.connect(this.ctx.destination);
+        this.grindNode.start();
+    }
+
+    updateLoops(isRolling, isGrinding, speedRatio) {
+        if (!this.initialized || this.muted) {
+            if (this.rollGain) this.rollGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
+            if (this.grindGain) this.grindGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
+            return;
+        }
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+
+        const targetRoll = isRolling ? Math.min(0.15, 0.055 * speedRatio) : 0;
+        const targetGrind = isGrinding ? 0.16 : 0;
+
+        if (this.rollFilter) {
+            this.rollFilter.frequency.setTargetAtTime(140 + speedRatio * 55, this.ctx.currentTime, 0.08);
+        }
+        this.rollGain.gain.setTargetAtTime(targetRoll, this.ctx.currentTime, 0.04);
+        this.grindGain.gain.setTargetAtTime(targetGrind, this.ctx.currentTime, 0.03);
+    }
+
+    playJump() {
+        if (!this.initialized || this.muted) return;
+        const now = this.ctx.currentTime;
+        // Estalo do tail (pop) + subida
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(160, now);
+        osc.frequency.exponentialRampToValueAtTime(410, now + 0.13);
+
+        gain.gain.setValueAtTime(0.24, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.14);
+    }
+
+    playTrick() {
+        if (!this.initialized || this.muted) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(440, now);
+        osc.frequency.exponentialRampToValueAtTime(840, now + 0.09);
+
+        gain.gain.setValueAtTime(0.15, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.1);
+    }
+
+    playLand(clean = false) {
+        if (!this.initialized || this.muted) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(clean ? 165 : 130, now);
+        osc.frequency.exponentialRampToValueAtTime(48, now + 0.12);
+
+        gain.gain.setValueAtTime(0.28, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.13);
+
+        if (clean) {
+            const chime = this.ctx.createOscillator();
+            const cGain = this.ctx.createGain();
+            chime.type = 'triangle';
+            chime.frequency.setValueAtTime(880, now);
+            chime.frequency.exponentialRampToValueAtTime(1174, now + 0.12);
+            cGain.gain.setValueAtTime(0.11, now);
+            cGain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+            chime.connect(cGain);
+            cGain.connect(this.ctx.destination);
+            chime.start(now);
+            chime.stop(now + 0.14);
+        }
+    }
+
+    playTapeCollect() {
+        if (!this.initialized || this.muted) return;
+        const now = this.ctx.currentTime;
+        [587.33, 880, 1174.66].forEach((freq, idx) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.06);
+            gain.gain.setValueAtTime(0.16, now + idx * 0.06);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.06 + 0.25);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now + idx * 0.06);
+            osc.stop(now + idx * 0.06 + 0.26);
+        });
+    }
+
+    playComboCash() {
+        if (!this.initialized || this.muted) return;
+        const now = this.ctx.currentTime;
+        [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.045);
+            gain.gain.setValueAtTime(0.13, now + idx * 0.045);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.045 + 0.18);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now + idx * 0.045);
+            osc.stop(now + idx * 0.045 + 0.19);
+        });
+    }
+
+    playCrash() {
+        if (!this.initialized || this.muted) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(160, now);
+        osc.frequency.exponentialRampToValueAtTime(30, now + 0.35);
+
+        gain.gain.setValueAtTime(0.32, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.36);
+    }
+
+    toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+    }
+}
+
+const sound = new SoundEngine();
+
+// ==========================================
+// 2. CONFIGURAÇÃO DO CANVAS E ESTADO GLOBAL
+// ==========================================
+let canvas = document.getElementById('gameCanvas');
+if (!canvas) {
+    canvas = document.createElement('canvas');
+    canvas.id = 'gameCanvas';
+    document.body.prepend(canvas);
+}
+const ctx = canvas.getContext('2d');
+
+let width = window.innerWidth;
+let height = window.innerHeight;
+let groundY = height * 0.80;
+
+function resizeCanvas() {
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = width;
+    canvas.height = height;
+    groundY = Math.min(height - 85, height * 0.80);
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+// Referências DOM
+const scoreDisplay = document.getElementById('scoreDisplay');
+const highScoreDisplay = document.getElementById('highScoreDisplay');
+const zoneNameDisplay = document.getElementById('zoneNameDisplay');
+const tapesDisplay = document.getElementById('tapesDisplay');
+const comboContainer = document.getElementById('combo-container');
+const comboPointsEl = document.getElementById('combo-points');
+const comboTricksEl = document.getElementById('combo-tricks');
+const startScreen = document.getElementById('startScreen');
+
+// Estado do Jogo
+const GAME_STATE = { MENU: 0, PLAYING: 1 };
+let currentState = GAME_STATE.MENU;
+
+let score = 0;
+let bestComboRecord = parseInt(localStorage.getItem('urbanGrindBestComboOW') || '0', 10);
+if (highScoreDisplay) {
+    highScoreDisplay.textContent = bestComboRecord.toLocaleString('pt-BR');
+}
+
+// Limites do Mundo Aberto (em pixels)
+const WORLD_MIN_X = -3200;
+const WORLD_MAX_X = 4800;
+
+// Sistema de Combo
+let comboScore = 0;
+let comboMultiplier = 1;
+let comboTricks = [];
+let comboResetTimer = 0;
+let distanceAccum = 0;
+
+// Câmera de Mundo Aberto (segue X e Y livremente com look-ahead)
+const camera = {
+    x: 0,
+    y: 0,
+    zoom: 1,
+    targetZoom: 1,
+    shake: 0
+};
+
+// Entidade do Skatista
+const skater = {
+    x: 0,
+    y: 0, // Relativo ao groundY (0 = nível da rua, negativo = elevado)
+    vx: 0,
+    vy: 0,
+    facing: 1, // 1 = direita, -1 = esquerda
+    maxSpeed: 13.5,
+    accel: 0.48,
+    friction: 0.978,
+    gravityUp: 0.56,
+    gravityApex: 0.34,
+    gravityDown: 0.72,
+    jumpForce: -14.5,
+    grounded: true,
+    grinding: false,
+    manualing: false,
+    currentRail: null,
+    grindType: '50-50',
+    balance: 0,
+    balanceDrift: 0,
+    coyoteTimer: 0,
+    jumpBufferTimer: 0,
+    bailTimer: 0, // Recuperação rápida de queda sem reiniciar o mapa
+    scaleX: 1,
+    scaleY: 1,
+    crouchAmount: 0.15,
+    targetCrouch: 0.15,
+    boardPitch: 0,
+    bodyLean: 0,
+    boardFlex: 0,
+    popAnimTimer: 0,
+    activeTrick: null,
+    trickTimer: 0,
+    trickDuration: 0,
+    airSpinDeg: 0, // Rotação 180/360 do skatista no ar
+    boardFlipAngle: 0,
+    boardSpinAngle: 0,
+    wheelAngle: 0,
+    trail: []
+};
+
+// Controles
+const keys = {
+    left: false,
+    right: false,
+    down: false,
+    jumpHeld: false
+};
+
+// Estruturas do Mundo Aberto (Coordenadas Y relativas ao groundY: 0 é o chão)
+let worldRails = [];
+let worldPlatforms = [];
+let worldRamps = [];
+let worldHalfPipes = [];
+let worldGaps = [];
+let worldTapes = [];
+let worldSigns = [];
+
+let particles = [];
+let floatingTexts = [];
+let bgBuildings = [];
+
+// ==========================================
+// 3. CONSTRUÇÃO DO MAPA DE MUNDO ABERTO
+// ==========================================
+function buildOpenWorld() {
+    worldRails = [];
+    worldPlatforms = [];
+    worldRamps = [];
+    worldHalfPipes = [];
+    worldGaps = [];
+    worldTapes = [];
+    worldSigns = [];
+
+    // --- ZONA 1: SKATEPARK HALF-PIPE & BOWLS (-3100 até -900) ---
+    worldSigns.push({ x: -2100, text: '← MEGA HALF-PIPE', color: '#ff2a85' });
+
+    // Grande Half-Pipe na extremidade esquerda
+    worldHalfPipes.push({
+        x: -2950,
+        w: 680,
+        h: 195,
+        lipW: 110
+    });
+
+    // Pirâmide / Spine e Funbox no Skatepark
+    worldRamps.push({ x: -1950, w: 140, h: 75, dir: 1 });
+    worldPlatforms.push({ x: -1810, y: -75, w: 220, h: 75, style: 'concrete' });
+    worldRamps.push({ x: -1590, w: 140, h: 75, dir: -1 });
+    worldRails.push({ x: -1800, y: -85, w: 200, style: 'gold' });
+
+    // Corrimão descendo para o parque
+    worldRails.push({ x: -1320, y: -48, w: 240, style: 'steel' });
+
+    // --- ZONA 2: PLAZA CENTRAL (-900 até +1100) ---
+    worldSigns.push({ x: -220, text: '← SKATEPARK', color: '#00f2fe' });
+    worldSigns.push({ x: 260, text: 'DOWNTOWN & TELHADOS →', color: '#ffcc00' });
+
+    // Caixotes clássicos da Plaza
+    worldPlatforms.push({ x: -550, y: -42, w: 210, h: 42, style: 'ledge' });
+    worldRails.push({ x: -550, y: -42, w: 210, style: 'cyan' });
+
+    worldRails.push({ x: -180, y: -46, w: 230, style: 'steel' });
+
+    // Escadaria dupla com corrimão central e plataforma
+    worldRamps.push({ x: 350, w: 130, h: 65, dir: 1 });
+    worldPlatforms.push({ x: 480, y: -65, w: 280, h: 65, style: 'ledge' });
+    worldRails.push({ x: 510, y: -115, w: 220, style: 'gold' }); // Rail alto em cima da plataforma!
+    worldRamps.push({ x: 760, w: 130, h: 65, dir: -1 });
+
+    // --- ZONA 3: DOWNTOWN & TELHADOS (+1100 até +3100) ---
+    worldSigns.push({ x: 1200, text: 'METRO GAP & TELHADOS →', color: '#ff5e3a' });
+
+    // Buraco do Metrô (Gap) com rampas dos dois lados para ir e voltar!
+    worldRamps.push({ x: 1260, w: 120, h: 62, dir: 1 });
+    worldGaps.push({ x: 1390, w: 165, name: 'Subway Gap', cleared: false });
+    worldRamps.push({ x: 1565, w: 120, h: 62, dir: -1 });
+
+    // Circuito de Telhados (Multi-níveis)
+    worldRamps.push({ x: 1850, w: 150, h: 90, dir: 1 });
+    worldPlatforms.push({ x: 2000, y: -90, w: 320, h: 90, style: 'roof' });
+    worldRails.push({ x: 2030, y: -140, w: 240, style: 'cyan' });
+
+    // Segundo andar de telhado mais alto
+    worldRamps.push({ x: 2320, w: 130, h: 85, baseY: -90, dir: 1 });
+    worldPlatforms.push({ x: 2450, y: -175, w: 340, h: 175, style: 'roof' });
+    worldRails.push({ x: 2480, y: -175, w: 280, style: 'gold' });
+    worldRamps.push({ x: 2790, w: 180, h: 175, dir: -1 });
+
+    // --- ZONA 4: PORTO INDUSTRIAL (+3100 até +4700) ---
+    worldSigns.push({ x: 3250, text: 'CONTAINERS DO PORTO', color: '#00f2fe' });
+
+    worldPlatforms.push({ x: 3350, y: -60, w: 250, h: 60, style: 'container_red' });
+    worldRails.push({ x: 3350, y: -60, w: 250, style: 'steel' });
+
+    // Container empilhado (2º nível)
+    worldPlatforms.push({ x: 3680, y: -125, w: 280, h: 125, style: 'container_blue' });
+    worldRails.push({ x: 3700, y: -125, w: 240, style: 'gold' });
+
+    // Rampa gigante de retorno na ponta direita do mapa
+    worldRamps.push({ x: 4180, w: 280, h: 165, dir: 1 });
+    worldPlatforms.push({ x: 4460, y: -165, w: 280, h: 165, style: 'container_red' });
+
+    // --- 8 FITAS SECRETAS ESPALHADAS PELO MUNDO ABERTO ---
+    worldTapes = [
+        { id: 1, x: -2900, y: -235, collected: false }, // Topo esquerdo do Half-Pipe
+        { id: 2, x: -2320, y: -235, collected: false }, // Topo direito do Half-Pipe
+        { id: 3, x: -1700, y: -135, collected: false }, // Em cima do rail da pirâmide
+        { id: 4, x: -65,   y: -95,  collected: false }, // Centro da Plaza
+        { id: 5, x: 620,   y: -165, collected: false }, // Rail alto da Plaza
+        { id: 6, x: 1472,  y: -115, collected: false }, // No meio do Subway Gap
+        { id: 7, x: 2620,  y: -230, collected: false }, // Telhado mais alto de Downtown
+        { id: 8, x: 4550,  y: -215, collected: false }  // Topo do container no Porto
+    ];
+}
+
+function initBackground() {
+    bgBuildings = [];
+    const layers = [
+        { count: 36, minH: 150, maxH: 310, color: '#241744', speedFactor: 0.2 },
+        { count: 44, minH: 95, maxH: 220, color: '#33205e', speedFactor: 0.45 }
+    ];
+
+    layers.forEach((layer, layerIdx) => {
+        let bx = WORLD_MIN_X - 800;
+        for (let i = 0; i < layer.count; i++) {
+            const bw = 120 + Math.random() * 140;
+            const bh = layer.minH + Math.random() * (layer.maxH - layer.minH);
+            bgBuildings.push({
+                layer: layerIdx,
+                x: bx,
+                w: bw,
+                h: bh,
+                color: layer.color,
+                speedFactor: layer.speedFactor,
+                windows: Math.random() > 0.25
+            });
+            bx += bw + 18 + Math.random() * 45;
+        }
+    });
+}
+
+buildOpenWorld();
+initBackground();
+
+// ==========================================
+// 4. MECÂNICAS DO SKATISTA (MUNDO ABERTO)
+// ==========================================
+function requestJump() {
+    if (currentState !== GAME_STATE.PLAYING || skater.bailTimer > 0) return;
+    keys.jumpHeld = true;
+    skater.jumpBufferTimer = 9;
+}
+
+function releaseJump() {
+    keys.jumpHeld = false;
+    if (skater.vy < -5.2 && !skater.grounded && !skater.grinding) {
+        skater.vy *= 0.58;
+    }
+}
+
+function executeJump() {
+    const wasGrinding = skater.grinding;
+    const wasManualing = skater.manualing;
+
+    skater.grounded = false;
+    skater.grinding = false;
+    skater.manualing = false;
+    skater.currentRail = null;
+    skater.coyoteTimer = 0;
+    skater.jumpBufferTimer = 0;
+
+    // Impulso extra se estiver subindo uma rampa ou half-pipe
+    const slopeBoost = skater.boardPitch * skater.facing < -0.25 ? 1.15 : 1.0;
+    skater.vy = (wasGrinding ? skater.jumpForce * 0.94 : skater.jumpForce) * slopeBoost;
+    skater.balance = 0;
+    skater.popAnimTimer = 10;
+
+    skater.scaleX = 0.84;
+    skater.scaleY = 1.22;
+    skater.crouchAmount = 0.85;
+
+    sound.playJump();
+    spawnDust(skater.x - 10 * skater.facing, groundY + skater.y, 10, '#ffffff');
+
+    if (wasGrinding) {
+        addTrickToCombo('Ollie Out', 120);
+    } else if (wasManualing) {
+        addTrickToCombo('Ollie', 60);
+    } else {
+        addTrickToCombo('Ollie', 50);
+    }
+}
+
+const TRICKS = {
+    kickflip: { name: 'Kickflip', points: 200, duration: 22, type: 'flip' },
+    heelflip: { name: 'Heelflip', points: 220, duration: 22, type: 'heel' },
+    shuvit:   { name: 'Pop Shuvit', points: 180, duration: 20, type: 'shuvit' },
+    tre:      { name: '360 Flip', points: 450, duration: 27, type: 'tre' }
+};
+
+function triggerTrick(trickKey) {
+    if (currentState !== GAME_STATE.PLAYING || skater.bailTimer > 0) return;
+    if (skater.grounded || skater.grinding) return;
+    if (skater.activeTrick) return;
+
+    const trick = TRICKS[trickKey];
+    if (!trick) return;
+
+    skater.activeTrick = trick;
+    skater.trickTimer = trick.duration;
+    skater.trickDuration = trick.duration;
+    skater.targetCrouch = 0.9;
+    sound.playTrick();
+}
+
+function addTrickToCombo(name, basePoints) {
+    if (name === 'Manual' && comboTricks[comboTricks.length - 1] === 'Manual') return;
+
+    comboTricks.push(name);
+    comboScore += basePoints;
+    comboMultiplier = Math.min(15, comboTricks.length);
+    comboResetTimer = 115;
+
+    floatingTexts.push({
+        x: skater.x,
+        y: groundY + skater.y - 82,
+        text: `${name} +${basePoints}`,
+        color: '#00f2fe',
+        life: 45
+    });
+
+    updateComboHUD();
+}
+
+function cashOutCombo() {
+    if (comboScore > 0) {
+        const total = comboScore * comboMultiplier;
+        score += total;
+        if (total > bestComboRecord) {
+            bestComboRecord = total;
+            localStorage.setItem('urbanGrindBestComboOW', bestComboRecord.toString());
+            highScoreDisplay.textContent = bestComboRecord.toLocaleString('pt-BR');
+        }
+
+        if (comboMultiplier > 1) {
+            sound.playComboCash();
+            floatingTexts.push({
+                x: skater.x,
+                y: groundY + skater.y - 104,
+                text: `COMBO! +${total.toLocaleString('pt-BR')}`,
+                color: '#ffcc00',
+                life: 62
+            });
+        }
+        scoreDisplay.textContent = score.toLocaleString('pt-BR');
+    }
+    resetCombo();
+}
+
+function resetCombo() {
+    comboScore = 0;
+    comboMultiplier = 1;
+    comboTricks = [];
+    comboContainer.classList.remove('active');
+}
+
+function updateComboHUD() {
+    if (comboScore <= 0) {
+        comboContainer.classList.remove('active');
+        return;
+    }
+    comboContainer.classList.add('active');
+    comboPointsEl.textContent = `${comboScore.toLocaleString('pt-BR')} x${comboMultiplier}`;
+    const recent = comboTricks.slice(-3).join(' + ');
+    comboTricksEl.textContent = comboTricks.length > 3 ? `... + ${recent}` : recent;
+}
+
+// Queda rápida sem resetar o progresso do mundo aberto!
+function triggerBail(reason) {
+    if (skater.bailTimer > 0) return;
+    sound.updateLoops(false, false, 0);
+    sound.playCrash();
+    camera.shake = 12;
+    spawnDust(skater.x, groundY + skater.y - 12, 20, '#ff5e3a');
+
+    if (comboScore > 0) {
+        floatingTexts.push({
+            x: skater.x,
+            y: groundY + skater.y - 75,
+            text: `BAIL! (${reason})`,
+            color: '#ff2a85',
+            life: 65
+        });
+    }
+    resetCombo();
+
+    skater.bailTimer = 42;
+    skater.vx *= 0.25;
+    skater.vy = 0;
+    skater.grinding = false;
+    skater.manualing = false;
+    skater.currentRail = null;
+    skater.activeTrick = null;
+    skater.boardFlipAngle = 0;
+    skater.boardSpinAngle = 0;
+    skater.airSpinDeg = 0;
+    skater.balance = 0;
+}
+
+// ==========================================
+// 5. SUPERFÍCIES E COLISÃO DE MUNDO ABERTO
+// ==========================================
+// Retorna a altura Y (relativa ao groundY) e inclinação da superfície sob o skatista
+function getSurfaceAt(x, currentY) {
+    let bestY = 0; // Nível padrão da rua
+    let slope = 0;
+    let isGap = false;
+
+    // 1. Checar se está sobre um buraco (Gap)
+    for (const g of worldGaps) {
+        if (x > g.x + 12 && x < g.x + g.w - 12) {
+            isGap = true;
+            bestY = 250; // Fundo do buraco
+            break;
+        }
+    }
+
+    // 2. Checar Half-Pipes (Curvas parabólicas suaves)
+    for (const hp of worldHalfPipes) {
+        if (x >= hp.x && x <= hp.x + hp.w) {
+            const center = hp.x + hp.w / 2;
+            const halfW = hp.w / 2;
+            const norm = (x - center) / halfW; // -1 a 1
+            const surfaceY = -hp.h * Math.pow(norm, 2.4);
+            const deriv = -hp.h * 2.4 * Math.pow(Math.abs(norm), 1.4) * Math.sign(norm) / halfW;
+            if (currentY <= surfaceY + 26) {
+                bestY = surfaceY;
+                slope = Math.atan(deriv);
+                isGap = false;
+            }
+        }
+    }
+
+    // 3. Checar Rampas inclinadas
+    for (const r of worldRamps) {
+        if (x >= r.x && x <= r.x + r.w) {
+            const base = r.baseY || 0;
+            const rel = r.dir === 1 ? (x - r.x) / r.w : 1 - (x - r.x) / r.w;
+            const surfaceY = base - rel * r.h;
+            if (currentY <= surfaceY + 22) {
+                if (surfaceY < bestY || isGap) {
+                    bestY = surfaceY;
+                    slope = Math.atan((-r.h / r.w) * r.dir);
+                    isGap = false;
+                }
+            }
+        }
+    }
+
+    // 4. Checar Plataformas / Telhados / Containers
+    for (const p of worldPlatforms) {
+        if (x >= p.x - 10 && x <= p.x + p.w + 10) {
+            if (currentY <= p.y + 18) {
+                if (p.y < bestY || isGap) {
+                    bestY = p.y;
+                    slope = 0;
+                    isGap = false;
+                }
+            }
+        }
+    }
+
+    return { y: bestY, slope, isGap };
+}
+
+// ==========================================
+// 6. PARTÍCULAS E EFEITOS VISUAIS
+// ==========================================
+function spawnDust(x, y, count, color) {
+    for (let i = 0; i < count; i++) {
+        particles.push({
+            x: x + (Math.random() - 0.5) * 22,
+            y: y - 2,
+            vx: (Math.random() - 0.5) * 4.5,
+            vy: -Math.random() * 3.4,
+            size: 2.8 + Math.random() * 4,
+            color: color,
+            life: 20 + Math.random() * 14,
+            maxLife: 34
+        });
+    }
+}
+
+function spawnSparks(x, y, count) {
+    const sparkColors = ['#ffcc00', '#ff5e3a', '#ffffff', '#00f2fe'];
+    for (let i = 0; i < count; i++) {
+        particles.push({
+            x: x + (Math.random() - 0.5) * 14,
+            y: y,
+            vx: -skater.vx * 0.4 + (Math.random() - 0.5) * 5,
+            vy: -1 - Math.random() * 4.5,
+            size: 2 + Math.random() * 2.5,
+            color: sparkColors[Math.floor(Math.random() * sparkColors.length)],
+            life: 14 + Math.random() * 12,
+            maxLife: 26
+        });
+    }
+}
+
+// ==========================================
+// 7. LOOP DE ATUALIZAÇÃO DO MUNDO ABERTO
+// ==========================================
+function update() {
+    if (currentState !== GAME_STATE.PLAYING) return;
+
+    if (skater.bailTimer > 0) {
+        skater.bailTimer--;
+        skater.vx *= 0.92;
+        skater.x += skater.vx;
+        const surf = getSurfaceAt(skater.x, skater.y);
+        if (!surf.isGap) skater.y = surf.y;
+        updateCamera();
+        return;
+    }
+
+    const prevX = skater.x;
+    const prevY = skater.y;
+
+    // 1. Movimento Horizontal Bidirecional (Esquerda e Direita)
+    if (!skater.grinding) {
+        if (skater.grounded) {
+            if (keys.right) {
+                skater.facing = 1;
+                skater.vx += skater.accel;
+            } else if (keys.left) {
+                skater.facing = -1;
+                skater.vx -= skater.accel;
+            } else {
+                skater.vx *= skater.friction;
+                if (Math.abs(skater.vx) < 0.08) skater.vx = 0;
+            }
+        } else {
+            // Controle aéreo sutil e giro 180°/360°
+            if (keys.right) {
+                skater.vx += 0.14;
+                skater.airSpinDeg += 6.5;
+            }
+            if (keys.left) {
+                skater.vx -= 0.14;
+                skater.airSpinDeg -= 6.5;
+            }
+        }
+    }
+
+    // Limitar velocidade máxima
+    skater.vx = Math.max(-skater.maxSpeed, Math.min(skater.maxSpeed, skater.vx));
+    skater.x += skater.vx;
+    distanceAccum += Math.abs(skater.vx);
+
+    // Paredes nas bordas do Mundo Aberto
+    if (skater.x < WORLD_MIN_X) {
+        skater.x = WORLD_MIN_X;
+        skater.vx = Math.abs(skater.vx) * 0.6;
+        skater.facing = 1;
+    } else if (skater.x > WORLD_MAX_X) {
+        skater.x = WORLD_MAX_X;
+        skater.vx = -Math.abs(skater.vx) * 0.6;
+        skater.facing = -1;
+    }
+
+    // 2. Timers de Coyote Time e Jump Buffer
+    if (skater.grounded || skater.grinding) {
+        skater.coyoteTimer = 8;
+    } else if (skater.coyoteTimer > 0) {
+        skater.coyoteTimer--;
+    }
+
+    if (skater.jumpBufferTimer > 0) {
+        skater.jumpBufferTimer--;
+        if (skater.coyoteTimer > 0) {
+            executeJump();
+        }
+    }
+
+    // 3. Física Vertical, Rampas, Half-Pipe e Grinds
+    let targetPitch = 0;
+    let targetLean = 0;
+
+    if (skater.grinding && skater.currentRail) {
+        const rail = skater.currentRail;
+        skater.y = rail.y;
+        skater.vy = 0;
+        skater.manualing = false;
+
+        // Mantém impulso mínimo no rail para deslizar até a ponta
+        if (Math.abs(skater.vx) < 5.5) {
+            skater.vx = 5.5 * skater.facing;
+        }
+
+        comboScore += 4;
+        updateComboHUD();
+        spawnSparks(skater.x, groundY + skater.y, 2);
+
+        // Equilíbrio no Grind
+        if (Math.random() < 0.04) {
+            skater.balanceDrift = (Math.random() - 0.5) * 0.022;
+        }
+        skater.balance += skater.balanceDrift + (skater.balance * 0.013);
+        if (keys.left) skater.balance -= 0.042;
+        if (keys.right) skater.balance += 0.042;
+
+        targetLean = skater.balance * 0.42;
+        skater.targetCrouch = 0.45;
+
+        if (Math.abs(skater.balance) >= 1) {
+            triggerBail('Perdeu o equilíbrio no rail');
+            return;
+        }
+
+        // Saiu de qualquer uma das pontas do corrimão (esquerda ou direita!)
+        if (skater.x > rail.x + rail.w || skater.x < rail.x) {
+            skater.grinding = false;
+            skater.currentRail = null;
+            skater.grounded = false;
+            skater.balance = 0;
+            skater.coyoteTimer = 8;
+        }
+    } else {
+        // Gravidade Assimétrica com Hang-Time no ápice
+        let currentGravity = skater.gravityDown;
+        if (skater.vy < -2.2) currentGravity = skater.gravityUp;
+        else if (Math.abs(skater.vy) <= 2.2) currentGravity = skater.gravityApex;
+
+        skater.vy += currentGravity;
+        skater.y += skater.vy;
+
+        const surf = getSurfaceAt(skater.x, prevY);
+
+        // Aterrissar ou acompanhar superfície (Rua, Rampa, Half-Pipe, Telhado)
+        if (!surf.isGap && skater.y >= surf.y && skater.vy >= -3) {
+            if (!skater.grounded) {
+                // Checar manobra aérea incompleta
+                if (skater.activeTrick) {
+                    if (skater.trickTimer <= 3) {
+                        addTrickToCombo(skater.activeTrick.name, skater.activeTrick.points);
+                        skater.activeTrick = null;
+                    } else {
+                        triggerBail(`Não completou o ${skater.activeTrick.name}`);
+                        return;
+                    }
+                }
+
+                // Checar giros de 180° / 360° no ar!
+                const spins = Math.round(Math.abs(skater.airSpinDeg) / 160);
+                if (spins >= 1) {
+                    const deg = spins * 180;
+                    addTrickToCombo(`${deg} Spin`, spins * 150);
+                    if (spins % 2 === 1) skater.facing *= -1;
+                }
+                skater.airSpinDeg = 0;
+
+                const cleanLanding = comboScore > 0;
+                sound.playLand(cleanLanding);
+                spawnDust(skater.x, groundY + surf.y, 12, '#e0d8c8');
+
+                skater.scaleX = 1.24;
+                skater.scaleY = 0.78;
+                skater.crouchAmount = 0.9;
+                skater.boardFlex = 5;
+                camera.shake = 4;
+
+                // Engata Manual se segurar Baixo ao pousar com combo
+                if (keys.down && comboScore > 0 && Math.abs(surf.slope) < 0.1) {
+                    skater.manualing = true;
+                    skater.balance = (Math.random() - 0.5) * 0.2;
+                    addTrickToCombo('Manual', 100);
+                }
+            }
+
+            // Física de descida / subida em rampas e half-pipes!
+            if (Math.abs(surf.slope) > 0.05) {
+                skater.vx += Math.sin(surf.slope) * 0.65;
+            }
+
+            // Lançamento automático ao atingir a borda (lip) do Half-Pipe em alta velocidade!
+            const wasInHP = worldHalfPipes.some(hp => prevX >= hp.x && prevX <= hp.x + hp.w);
+            const nowOutHP = !worldHalfPipes.some(hp => skater.x >= hp.x && skater.x <= hp.x + hp.w);
+            if (wasInHP && nowOutHP && Math.abs(skater.vx) > 6) {
+                skater.vy = -Math.abs(skater.vx) * 1.15;
+                skater.vx *= 0.25; // Sobe verticalmente no coping do half-pipe!
+                skater.grounded = false;
+                sound.playJump();
+                addTrickToCombo('Half-Pipe Air', 200);
+            } else {
+                skater.y = surf.y;
+                skater.vy = 0;
+                skater.grounded = true;
+                skater.boardFlipAngle = 0;
+                skater.boardSpinAngle = 0;
+                targetPitch = surf.slope;
+            }
+
+            // Lógica de Manual
+            if (skater.manualing) {
+                if (!keys.down || Math.abs(skater.vx) < 1.2) {
+                    skater.manualing = false;
+                    skater.balance = 0;
+                } else {
+                    comboScore += 2;
+                    comboResetTimer = 35;
+                    updateComboHUD();
+
+                    if (Math.random() < 0.04) skater.balanceDrift = (Math.random() - 0.5) * 0.02;
+                    skater.balance += skater.balanceDrift + (skater.balance * 0.012);
+                    if (keys.left) skater.balance -= 0.042;
+                    if (keys.right) skater.balance += 0.042;
+
+                    targetPitch = (-0.28 + skater.balance * 0.14) * skater.facing;
+                    targetLean = skater.balance * 0.35;
+                    skater.targetCrouch = 0.35;
+
+                    if (Math.abs(skater.balance) >= 1) {
+                        triggerBail('Caiu no Manual');
+                        return;
+                    }
+                }
+            } else if (skater.grounded) {
+                if (keys.down) {
+                    skater.targetCrouch = 0.72;
+                    targetLean = 0.12 * skater.facing;
+                } else {
+                    skater.targetCrouch = 0.14;
+                    targetLean = (skater.vx / skater.maxSpeed) * 0.18;
+                }
+            }
+        } else {
+            // No ar
+            skater.grounded = false;
+            skater.manualing = false;
+            targetPitch = Math.max(-0.32, Math.min(0.28, skater.vy * 0.022)) * skater.facing;
+            targetLean = (skater.vx / skater.maxSpeed) * 0.16;
+            if (!skater.activeTrick) {
+                skater.targetCrouch = Math.max(0.2, 0.65 - Math.abs(skater.vy) * 0.03);
+            }
+        }
+
+        // Caiu no Subway Gap
+        if (surf.isGap && skater.y > 42) {
+            skater.y = -40;
+            skater.vy = 0;
+            triggerBail('Caiu no metrô!');
+            return;
+        }
+    }
+
+    // 4. Checar Gaps completados
+    for (const g of worldGaps) {
+        if (!g.cleared && !skater.grounded && skater.y < 0) {
+            if ((prevX <= g.x && skater.x > g.x + g.w) || (prevX >= g.x + g.w && skater.x < g.x)) {
+                g.cleared = true;
+                addTrickToCombo(`${g.name}!`, 350);
+            }
+        }
+    }
+
+    // 5. Checar Encaixe em Rails (Bidirecional)
+    if (!skater.grinding && skater.vy >= -1.5) {
+        for (const rail of worldRails) {
+            const withinX = skater.x + 14 > rail.x && skater.x - 14 < rail.x + rail.w;
+            const nearTop = prevY <= rail.y + 18 && skater.y >= rail.y - 10;
+            if (withinX && nearTop) {
+                if (skater.activeTrick && skater.trickTimer > 3) {
+                    triggerBail(`Tentou grind no meio do ${skater.activeTrick.name}`);
+                    return;
+                }
+                if (skater.activeTrick) {
+                    addTrickToCombo(skater.activeTrick.name, skater.activeTrick.points);
+                    skater.activeTrick = null;
+                }
+                skater.grinding = true;
+                skater.manualing = false;
+                skater.currentRail = rail;
+                skater.y = rail.y;
+                skater.vy = 0;
+                skater.airSpinDeg = 0;
+                skater.balance = (Math.random() - 0.5) * 0.18;
+                skater.scaleX = 1.18;
+                skater.scaleY = 0.84;
+                skater.grindType = keys.down ? 'Boardslide' : '50-50 Grind';
+                addTrickToCombo(skater.grindType, 150);
+                break;
+            }
+        }
+    }
+
+    // 6. Coletar Fitas Secretas no Mundo Aberto
+    for (const tape of worldTapes) {
+        if (!tape.collected) {
+            const dist = Math.hypot(skater.x - tape.x, (skater.y - 25) - tape.y);
+            if (dist < 42) {
+                tape.collected = true;
+                sound.playTapeCollect();
+                spawnSparks(tape.x, groundY + tape.y, 24);
+                addTrickToCombo(`Fita Secreta #${tape.id}!`, 1000);
+                updateTapesHUD();
+            }
+        }
+    }
+
+    // 7. Atualizar Animação de Manobra Aérea
+    if (skater.activeTrick) {
+        skater.trickTimer--;
+        const progress = 1 - (skater.trickTimer / skater.trickDuration);
+        const eased = 1 - Math.pow(1 - progress, 2.2);
+
+        if (skater.activeTrick.type === 'flip') skater.boardFlipAngle = eased * Math.PI * 2;
+        else if (skater.activeTrick.type === 'heel') skater.boardFlipAngle = -eased * Math.PI * 2;
+        else if (skater.activeTrick.type === 'shuvit') skater.boardSpinAngle = eased * Math.PI;
+        else if (skater.activeTrick.type === 'tre') {
+            skater.boardFlipAngle = eased * Math.PI * 2;
+            skater.boardSpinAngle = eased * Math.PI * 2;
+        }
+
+        if (skater.trickTimer <= 0) {
+            addTrickToCombo(skater.activeTrick.name, skater.activeTrick.points);
+            skater.activeTrick = null;
+            skater.boardFlipAngle = 0;
+            skater.boardSpinAngle = 0;
+            skater.targetCrouch = 0.35;
+        }
+    }
+
+    // 8. Interpolação de Postura e Câmera
+    skater.scaleX += (1 - skater.scaleX) * 0.16;
+    skater.scaleY += (1 - skater.scaleY) * 0.16;
+    skater.crouchAmount += (skater.targetCrouch - skater.crouchAmount) * 0.2;
+    skater.boardPitch += (targetPitch - skater.boardPitch) * 0.22;
+    skater.bodyLean += (targetLean - skater.bodyLean) * 0.18;
+    skater.boardFlex *= 0.8;
+    if (skater.popAnimTimer > 0) skater.popAnimTimer--;
+
+    if (skater.grounded && !skater.manualing && comboScore > 0) {
+        comboResetTimer--;
+        if (comboResetTimer <= 0) cashOutCombo();
+    }
+
+    updateZoneHUD();
+    updateCamera();
+
+    // 9. Rastro e Partículas
+    skater.trail.unshift({
+        x: skater.x,
+        y: groundY + skater.y - 6,
+        pitch: skater.boardPitch,
+        grinding: skater.grinding,
+        combo: comboMultiplier > 1
+    });
+    if (skater.trail.length > 10) skater.trail.pop();
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.18;
+        p.life--;
+        if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y -= 1.15;
+        ft.life--;
+        if (ft.life <= 0) floatingTexts.splice(i, 1);
+    }
+
+    skater.wheelAngle += skater.vx * 0.22;
+    sound.updateLoops(skater.grounded && Math.abs(skater.vx) > 0.5, skater.grinding, Math.abs(skater.vx) / 7);
+}
+
+function updateCamera() {
+    // Look-ahead na direção que o skatista está andando
+    const lookAheadX = skater.vx * 14;
+    const targetCamX = skater.x + lookAheadX - width * 0.5;
+    const targetCamY = Math.min(0, skater.y * 0.65);
+
+    camera.x += (targetCamX - camera.x) * 0.1;
+    camera.y += (targetCamY - camera.y) * 0.1;
+
+    const altitude = Math.abs(Math.min(0, skater.y));
+    camera.targetZoom = Math.max(0.84, Math.min(1.02, 1 - altitude * 0.0005 - Math.abs(skater.vx) * 0.004));
+    camera.zoom += (camera.targetZoom - camera.zoom) * 0.08;
+    if (camera.shake > 0) camera.shake *= 0.82;
+}
+
+function updateZoneHUD() {
+    let zone = 'PLAZA CENTRAL';
+    if (skater.x < -900) zone = 'MEGA SKATEPARK';
+    else if (skater.x > 3100) zone = 'PORTO INDUSTRIAL';
+    else if (skater.x > 1100) zone = 'DOWNTOWN & TELHADOS';
+    if (zoneNameDisplay.textContent !== zone) {
+        zoneNameDisplay.textContent = zone;
+    }
+}
+
+function updateTapesHUD() {
+    const count = worldTapes.filter(t => t.collected).length;
+    tapesDisplay.textContent = `📼 ${count}/${worldTapes.length}`;
+}
+
+// ==========================================
+// 8. RENDERIZAÇÃO GRÁFICA DO MUNDO ABERTO
+// ==========================================
+function draw() {
+    ctx.save();
+
+    // Céu ao entardecer
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY);
+    skyGrad.addColorStop(0, '#140e29');
+    skyGrad.addColorStop(0.45, '#3b1d4a');
+    skyGrad.addColorStop(0.82, '#c84b47');
+    skyGrad.addColorStop(1, '#ff944d');
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, width, height);
+
+    const sunX = width * 0.72 - camera.x * 0.015;
+    const sunY = groundY * 0.52;
+    const sunR = Math.min(width, height) * 0.15;
+    const sunGrad = ctx.createLinearGradient(0, sunY - sunR, 0, sunY + sunR);
+    sunGrad.addColorStop(0, '#ffe66d');
+    sunGrad.addColorStop(1, '#ff4e50');
+    ctx.fillStyle = sunGrad;
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, sunR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Aplicar Câmera do Mundo Aberto
+    ctx.translate(width / 2, groundY);
+    ctx.scale(camera.zoom, camera.zoom);
+    ctx.translate(-width / 2 - camera.x, -groundY - camera.y);
+
+    if (camera.shake > 0.3) {
+        ctx.translate((Math.random() - 0.5) * camera.shake * 2, (Math.random() - 0.5) * camera.shake * 2);
+    }
+
+    // Prédios Parallax
+    bgBuildings.forEach(b => {
+        const parallaxX = b.x + camera.x * (1 - b.speedFactor);
+        if (parallaxX + b.w < camera.x - 300 || parallaxX > camera.x + width + 300) return;
+        ctx.fillStyle = b.color;
+        const by = groundY - b.h;
+        ctx.fillRect(parallaxX, by, b.w, b.h);
+
+        if (b.windows && b.layer === 1) {
+            ctx.fillStyle = 'rgba(255, 204, 102, 0.2)';
+            for (let wy = by + 16; wy < groundY - 25; wy += 24) {
+                for (let wx = parallaxX + 12; wx < parallaxX + b.w - 16; wx += 22) {
+                    ctx.fillRect(wx, wy, 8, 12);
+                }
+            }
+        }
+    });
+
+    // Placas Direcionais das Zonas
+    worldSigns.forEach(s => {
+        ctx.save();
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(s.x - 3, groundY - 68, 6, 68);
+        ctx.fillStyle = '#1e293b';
+        ctx.strokeStyle = s.color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(s.x - 85, groundY - 88, 170, 26, 6);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = s.color;
+        ctx.font = '700 11px "Chakra Petch", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(s.text, s.x, groundY - 71);
+        ctx.restore();
+    });
+
+    // Chão Contínuo e Buracos (Gaps)
+    drawOpenWorldGround();
+
+    // Plataformas, Telhados e Containers
+    worldPlatforms.forEach(p => drawPlatform(p));
+
+    // Half-Pipes e Rampas
+    worldHalfPipes.forEach(hp => drawHalfPipe(hp));
+    worldRamps.forEach(r => drawRamp(r));
+
+    // Corrimãos (Rails)
+    worldRails.forEach(rail => drawRail(rail));
+
+    // Fitas Colecionáveis Flutuantes
+    drawCollectibleTapes();
+
+    // Rastro do Skatista
+    drawMotionTrail();
+
+    // Skatista e Skate
+    drawSkater();
+
+    // Barra de Equilíbrio
+    if (skater.grinding || skater.manualing) {
+        drawBalanceMeter();
+    }
+
+    // Partículas
+    particles.forEach(p => {
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+
+    // Textos Flutuantes
+    floatingTexts.forEach(ft => {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, ft.life / 20);
+        ctx.font = 'italic 700 18px "Chakra Petch", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#000';
+        ctx.fillText(ft.text, ft.x + 2, ft.y + 2);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+    });
+
+    ctx.restore();
+
+    // Minimapa Fixo na Tela (HUD)
+    if (currentState === GAME_STATE.PLAYING) {
+        drawMinimap();
+    }
+}
+
+function drawOpenWorldGround() {
+    let currentX = WORLD_MIN_X - 400;
+    const maxW = WORLD_MAX_X + 400;
+    const sortedGaps = [...worldGaps].sort((a, b) => a.x - b.x);
+
+    sortedGaps.forEach(g => {
+        if (g.x > currentX) {
+            drawGroundSegment(currentX, g.x - currentX);
+        }
+        // Buraco do Metrô
+        ctx.fillStyle = '#090712';
+        ctx.fillRect(g.x, groundY, g.w, 400);
+        ctx.fillStyle = '#ff5e3a';
+        ctx.fillRect(g.x - 6, groundY, 6, 16);
+        ctx.fillRect(g.x + g.w, groundY, 6, 16);
+        currentX = g.x + g.w;
+    });
+
+    if (currentX < maxW) {
+        drawGroundSegment(currentX, maxW - currentX);
+    }
+
+    // Barreiras nos limites do mapa
+    ctx.fillStyle = '#ff2a85';
+    ctx.fillRect(WORLD_MIN_X - 20, groundY - 120, 20, 120);
+    ctx.fillRect(WORLD_MAX_X, groundY - 120, 20, 120);
+}
+
+function drawGroundSegment(x, w) {
+    ctx.fillStyle = '#5a5278';
+    ctx.fillRect(x, groundY, w, 12);
+    ctx.fillStyle = '#8b80b5';
+    ctx.fillRect(x, groundY, w, 3);
+
+    ctx.fillStyle = '#1b1829';
+    ctx.fillRect(x, groundY + 12, w, 400);
+
+    // Faixas da rua em coordenadas fixas do mundo
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+    const firstStripe = Math.floor(x / 110) * 110;
+    for (let sx = firstStripe; sx < x + w; sx += 110) {
+        if (sx >= x && sx + 40 <= x + w) {
+            ctx.fillRect(sx, groundY + 34, 40, 5);
+        }
+    }
+}
+
+function drawPlatform(p) {
+    const topY = groundY + p.y;
+    if (p.style === 'container_red' || p.style === 'container_blue') {
+        ctx.fillStyle = p.style === 'container_red' ? '#b91c1c' : '#1d4ed8';
+        ctx.fillRect(p.x, topY, p.w, p.h);
+        ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+        ctx.lineWidth = 3;
+        for (let cx = p.x + 16; cx < p.x + p.w - 10; cx += 22) {
+            ctx.beginPath();
+            ctx.moveTo(cx, topY + 6);
+            ctx.lineTo(cx, topY + p.h - 6);
+            ctx.stroke();
+        }
+    } else if (p.style === 'roof') {
+        ctx.fillStyle = '#2d2647';
+        ctx.fillRect(p.x, topY, p.w, p.h);
+        ctx.fillStyle = '#ffcc00';
+        ctx.fillRect(p.x, topY, p.w, 6);
+        // Janelas do prédio
+        ctx.fillStyle = 'rgba(0, 242, 254, 0.2)';
+        for (let wx = p.x + 24; wx < p.x + p.w - 30; wx += 48) {
+            ctx.fillRect(wx, topY + 24, 22, 30);
+        }
+    } else {
+        ctx.fillStyle = '#3d3759';
+        ctx.fillRect(p.x, topY, p.w, p.h);
+        ctx.fillStyle = '#00f2fe';
+        ctx.fillRect(p.x, topY, p.w, 5);
+    }
+}
+
+function drawHalfPipe(hp) {
+    ctx.save();
+    // Plataformas laterais (decks) do Half-Pipe
+    ctx.fillStyle = '#332c52';
+    ctx.fillRect(hp.x - hp.lipW, groundY - hp.h, hp.lipW, hp.h);
+    ctx.fillRect(hp.x + hp.w, groundY - hp.h, hp.lipW, hp.h);
+
+    // Curva da pista do Half-Pipe
+    ctx.beginPath();
+    ctx.moveTo(hp.x, groundY);
+    const steps = 40;
+    const center = hp.x + hp.w / 2;
+    const halfW = hp.w / 2;
+    for (let i = 0; i <= steps; i++) {
+        const px = hp.x + (hp.w * i) / steps;
+        const norm = (px - center) / halfW;
+        const py = groundY - hp.h * Math.pow(norm, 2.4);
+        ctx.lineTo(px, py);
+    }
+    ctx.lineTo(hp.x + hp.w, groundY);
+    ctx.closePath();
+    ctx.fillStyle = '#4a426b';
+    ctx.fill();
+
+    // Linha superior (Coping metálico)
+    ctx.strokeStyle = '#00f2fe';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    for (let i = 0; i <= steps; i++) {
+        const px = hp.x + (hp.w * i) / steps;
+        const norm = (px - center) / halfW;
+        const py = groundY - hp.h * Math.pow(norm, 2.4);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+    ctx.restore();
+}
+
+function drawRamp(r) {
+    const base = groundY + (r.baseY || 0);
+    const topY = base - r.h;
+    ctx.fillStyle = '#4a426b';
+    ctx.beginPath();
+    if (r.dir === 1) {
+        ctx.moveTo(r.x, base);
+        ctx.lineTo(r.x + r.w, topY);
+        ctx.lineTo(r.x + r.w, base);
+    } else {
+        ctx.moveTo(r.x, topY);
+        ctx.lineTo(r.x + r.w, base);
+        ctx.lineTo(r.x, base);
+    }
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = '#ffcc00';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    if (r.dir === 1) {
+        ctx.moveTo(r.x, base);
+        ctx.lineTo(r.x + r.w, topY);
+    } else {
+        ctx.moveTo(r.x, topY);
+        ctx.lineTo(r.x + r.w, base);
+    }
+    ctx.stroke();
+}
+
+function drawRail(rail) {
+    const ry = groundY + rail.y;
+    ctx.fillStyle = '#8d99ae';
+    ctx.fillRect(rail.x + 16, ry, 6, Math.min(55, Math.abs(rail.y)));
+    ctx.fillRect(rail.x + rail.w - 22, ry, 6, Math.min(55, Math.abs(rail.y)));
+
+    ctx.fillStyle = rail.style === 'gold' ? '#ffcc00' : (rail.style === 'cyan' ? '#00f2fe' : '#edf2f4');
+    ctx.beginPath();
+    ctx.roundRect(rail.x, ry - 3, rail.w, 8, 4);
+    ctx.fill();
+}
+
+function drawCollectibleTapes() {
+    const bob = Math.sin(Date.now() * 0.005) * 6;
+    worldTapes.forEach(t => {
+        if (t.collected) return;
+        const ty = groundY + t.y + bob;
+        ctx.save();
+        ctx.translate(t.x, ty);
+
+        // Brilho em volta da fita
+        ctx.fillStyle = 'rgba(255, 204, 0, 0.22)';
+        ctx.beginPath();
+        ctx.arc(0, 0, 22, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Fita Cassete VHS
+        ctx.fillStyle = '#1e1b2e';
+        ctx.strokeStyle = '#ffcc00';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(-14, -9, 28, 18, 3);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#ff2a85';
+        ctx.fillRect(-10, -5, 20, 4);
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(-6, 3, 2.5, 0, Math.PI * 2);
+        ctx.arc(6, 3, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+    });
+}
+
+function drawMinimap() {
+    const mapW = Math.min(260, width * 0.45);
+    const mapH = 14;
+    const mx = (width - mapW) / 2;
+    const my = 86;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(18, 16, 28, 0.72)';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(mx, my, mapW, mapH, 7);
+    ctx.fill();
+    ctx.stroke();
+
+    const totalSpan = WORLD_MAX_X - WORLD_MIN_X;
+
+    // Fitas restantes no minimapa
+    worldTapes.forEach(t => {
+        if (t.collected) return;
+        const tx = mx + ((t.x - WORLD_MIN_X) / totalSpan) * mapW;
+        ctx.fillStyle = '#ffcc00';
+        ctx.beginPath();
+        ctx.arc(tx, my + mapH / 2, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+    });
+
+    // Posição do Skatista no minimapa
+    const sx = mx + ((skater.x - WORLD_MIN_X) / totalSpan) * mapW;
+    ctx.fillStyle = '#00f2fe';
+    ctx.beginPath();
+    ctx.arc(sx, my + mapH / 2, 4.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.restore();
+}
+
+function drawMotionTrail() {
+    if (skater.trail.length < 2) return;
+    for (let i = 1; i < skater.trail.length; i++) {
+        const pt = skater.trail[i];
+        const alpha = (1 - i / skater.trail.length) * (pt.combo ? 0.28 : 0.12);
+        ctx.save();
+        ctx.translate(pt.x, pt.y);
+        ctx.rotate(pt.pitch);
+        ctx.fillStyle = pt.grinding ? `rgba(255, 204, 0, ${alpha})` : `rgba(0, 242, 254, ${alpha})`;
+        ctx.beginPath();
+        ctx.roundRect(-22, -2, 44, 4, 2);
+        ctx.fill();
+        ctx.restore();
+    }
+}
+
+function drawSkater() {
+    const sy = groundY + skater.y;
+    ctx.save();
+    ctx.translate(skater.x, sy);
+
+    // Espelha horizontalmente conforme a direção que está andando (Esquerda/Direita)
+    ctx.scale(skater.facing * skater.scaleX, skater.scaleY);
+
+    // Rotação no ar se estiver dando 180/360
+    if (!skater.grounded && !skater.grinding && Math.abs(skater.airSpinDeg) > 10) {
+        const spinScale = Math.cos((skater.airSpinDeg * Math.PI) / 180);
+        ctx.scale(Math.max(0.25, Math.abs(spinScale)) * Math.sign(spinScale || 1), 1);
+    }
+
+    // --- 1. DESENHO DO SKATE ---
+    ctx.save();
+    const localPitch = skater.boardPitch * skater.facing;
+    const popPitch = skater.popAnimTimer > 0 ? -0.45 * (skater.popAnimTimer / 10) : 0;
+    const totalBoardPitch = localPitch + popPitch;
+    const boardYOffset = -6 + skater.boardFlex * 0.4 - (skater.manualing ? 4 : 0);
+
+    ctx.translate(0, boardYOffset);
+    ctx.rotate(totalBoardPitch);
+
+    const scaleX = Math.cos(skater.boardSpinAngle);
+    const scaleY = Math.cos(skater.boardFlipAngle);
+    ctx.scale(Math.max(0.28, Math.abs(scaleX)), scaleY);
+
+    if (skater.grinding && skater.grindType === 'Boardslide') {
+        ctx.rotate(0.28);
+    }
+
+    ctx.fillStyle = scaleY >= 0 ? '#ff5e3a' : '#00f2fe';
+    ctx.beginPath();
+    ctx.moveTo(-25, -5);
+    ctx.quadraticCurveTo(-18, -1, -14, -1);
+    ctx.lineTo(14, -1);
+    ctx.quadraticCurveTo(18, -1, 25, -5);
+    ctx.lineTo(24, 0);
+    ctx.quadraticCurveTo(18, 3, 14, 3);
+    ctx.lineTo(-14, 3);
+    ctx.quadraticCurveTo(-18, 3, -24, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    if (scaleY >= 0) {
+        ctx.fillStyle = '#18181b';
+        ctx.fillRect(-19, -2.5, 38, 1.8);
+    }
+
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(-15, 2.5, 5, 3);
+    ctx.fillRect(10, 2.5, 5, 3);
+
+    [-13, 13].forEach(wx => {
+        ctx.save();
+        ctx.translate(wx, 6);
+        ctx.rotate(skater.wheelAngle * skater.facing);
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(0, 0, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ff2a85';
+        ctx.fillRect(-1.5, -1.5, 3, 3);
+        ctx.restore();
+    });
+    ctx.restore();
+
+    // --- 2. SKATISTA ARTICULADO ---
+    const footPitch = skater.activeTrick ? 0 : totalBoardPitch * 0.85;
+    const backFootX = -11 * Math.cos(footPitch);
+    const backFootY = -10 - 11 * Math.sin(footPitch);
+    const frontFootX = 11 * Math.cos(footPitch);
+    const frontFootY = -10 + 11 * Math.sin(footPitch);
+
+    const crouchPx = skater.crouchAmount * 14;
+    const hipX = (skater.bodyLean * skater.facing) * 12;
+    const hipY = -33 + crouchPx;
+
+    const backKneeX = (backFootX + hipX) * 0.5 - 4 - skater.crouchAmount * 4;
+    const backKneeY = (backFootY + hipY) * 0.5 + 1;
+    const frontKneeX = (frontFootX + hipX) * 0.5 + 5 + skater.crouchAmount * 4;
+    const frontKneeY = (frontFootY + hipY) * 0.5 + 1;
+
+    ctx.strokeStyle = '#232538';
+    ctx.lineWidth = 7;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(hipX - 2, hipY);
+    ctx.lineTo(backKneeX, backKneeY);
+    ctx.lineTo(backFootX, backFootY);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#2f324d';
+    ctx.beginPath();
+    ctx.moveTo(hipX + 2, hipY);
+    ctx.lineTo(frontKneeX, frontKneeY);
+    ctx.lineTo(frontFootX, frontFootY);
+    ctx.stroke();
+
+    ctx.fillStyle = '#00f2fe';
+    ctx.beginPath();
+    ctx.roundRect(backFootX - 4, backFootY - 3, 10, 5, 2);
+    ctx.roundRect(frontFootX - 4, frontFootY - 3, 10, 5, 2);
+    ctx.fill();
+
+    ctx.save();
+    ctx.translate(hipX, hipY);
+    ctx.rotate(skater.bodyLean * skater.facing);
+
+    ctx.fillStyle = '#ffcc00';
+    ctx.beginPath();
+    ctx.roundRect(-9, -22, 18, 23, 6);
+    ctx.fill();
+
+    const armSpread = (skater.grinding || skater.manualing) ? 0.45 : (!skater.grounded ? 0.35 : 0.1);
+    const armBalanceShift = (skater.grinding || skater.manualing) ? skater.balance * 13 : Math.sin(distanceAccum * 0.05) * 2.5;
+
+    ctx.strokeStyle = '#ffcc00';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(-7, -18);
+    ctx.quadraticCurveTo(-16, -12, -21 - armSpread * 10, -7 + armBalanceShift);
+    ctx.moveTo(7, -18);
+    ctx.quadraticCurveTo(16, -12, 21 + armSpread * 10, -7 - armBalanceShift);
+    ctx.stroke();
+
+    ctx.fillStyle = '#f4a261';
+    ctx.beginPath();
+    ctx.arc(1, -29, 7.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#ff2a85';
+    ctx.beginPath();
+    ctx.arc(1, -31, 8.2, Math.PI, 0);
+    ctx.fill();
+    ctx.fillRect(-12, -32, 10, 3);
+
+    ctx.restore();
+    ctx.restore();
+}
+
+function drawBalanceMeter() {
+    const barW = 134;
+    const barH = 12;
+    const bx = skater.x - barW / 2;
+    const by = groundY + skater.y - 112;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(18, 16, 28, 0.85)';
+    ctx.beginPath();
+    ctx.roundRect(bx - 3, by - 3, barW + 6, barH + 6, 8);
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(0, 242, 254, 0.38)';
+    ctx.fillRect(bx + barW * 0.3, by, barW * 0.4, barH);
+
+    ctx.fillStyle = 'rgba(255, 42, 133, 0.55)';
+    ctx.fillRect(bx, by, barW * 0.14, barH);
+    ctx.fillRect(bx + barW * 0.86, by, barW * 0.14, barH);
+
+    const norm = (skater.balance + 1) / 2;
+    const markerX = bx + Math.max(0, Math.min(1, norm)) * barW;
+
+    ctx.fillStyle = Math.abs(skater.balance) > 0.72 ? '#ff2a85' : '#ffcc00';
+    ctx.beginPath();
+    ctx.arc(markerX, by + barH / 2, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.restore();
+}
+
+// ==========================================
+// 9. CONTROLE DE FLUXO E ENTRADAS (TECLADO / TOUCH)
+// ==========================================
+function startGame() {
+    sound.init();
+    currentState = GAME_STATE.PLAYING;
+    score = 0;
+    distanceAccum = 0;
+    resetCombo();
+    buildOpenWorld();
+    updateTapesHUD();
+
+    skater.x = 0;
+    skater.y = 0;
+    skater.vx = 0;
+    skater.vy = 0;
+    skater.facing = 1;
+    skater.grounded = true;
+    skater.grinding = false;
+    skater.manualing = false;
+    skater.currentRail = null;
+    skater.balance = 0;
+    skater.bailTimer = 0;
+    skater.coyoteTimer = 0;
+    skater.jumpBufferTimer = 0;
+    skater.scaleX = 1;
+    skater.scaleY = 1;
+    skater.crouchAmount = 0.15;
+    skater.boardPitch = 0;
+    skater.activeTrick = null;
+    skater.boardFlipAngle = 0;
+    skater.boardSpinAngle = 0;
+    skater.airSpinDeg = 0;
+    skater.trail = [];
+
+    camera.x = skater.x - width * 0.5;
+    camera.y = 0;
+    camera.zoom = 1;
+    camera.shake = 0;
+
+    particles = [];
+    floatingTexts = [];
+
+    scoreDisplay.textContent = '0';
+    startScreen.classList.add('hidden');
+}
+
+// Eventos de Teclado
+window.addEventListener('keydown', (e) => {
+    if (e.repeat) return;
+    const code = e.code;
+
+    if (currentState === GAME_STATE.MENU && (code === 'Space' || code === 'Enter')) {
+        startGame();
+        return;
+    }
+
+    if (code === 'Space' || code === 'ArrowUp' || code === 'KeyW') {
+        e.preventDefault();
+        requestJump();
+    } else if (code === 'ArrowDown' || code === 'KeyS') {
+        keys.down = true;
+    } else if (code === 'ArrowLeft' || code === 'KeyA') {
+        keys.left = true;
+    } else if (code === 'ArrowRight' || code === 'KeyD') {
+        keys.right = true;
+    } else if (code === 'KeyZ') {
+        triggerTrick('kickflip');
+    } else if (code === 'KeyX') {
+        triggerTrick('heelflip');
+    } else if (code === 'KeyC') {
+        triggerTrick('shuvit');
+    } else if (code === 'KeyV') {
+        triggerTrick('tre');
+    } else if (code === 'KeyQ' && !skater.grounded) {
+        skater.airSpinDeg -= 90;
+    } else if (code === 'KeyE' && !skater.grounded) {
+        skater.airSpinDeg += 90;
+    }
+});
+
+window.addEventListener('keyup', (e) => {
+    const code = e.code;
+    if (code === 'Space' || code === 'ArrowUp' || code === 'KeyW') {
+        releaseJump();
+    }
+    if (code === 'ArrowDown' || code === 'KeyS') keys.down = false;
+    if (code === 'ArrowLeft' || code === 'KeyA') keys.left = false;
+    if (code === 'ArrowRight' || code === 'KeyD') keys.right = false;
+});
+
+// Botões de Interface
+document.getElementById('startBtn').addEventListener('click', startGame);
+
+document.getElementById('sound-btn').addEventListener('click', () => {
+    sound.init();
+    const isMuted = sound.toggleMute();
+    document.getElementById('sound-on-icon').classList.toggle('hidden', isMuted);
+    document.getElementById('sound-off-icon').classList.toggle('hidden', !isMuted);
+});
+
+// Botões Touch na Tela
+document.querySelectorAll('[data-action]').forEach(btn => {
+    const action = btn.getAttribute('data-action');
+    const handlePress = (e) => {
+        e.preventDefault();
+        sound.init();
+        btn.classList.add('pressed');
+        if (action === 'jump') requestJump();
+        else if (action === 'grind') keys.down = true;
+        else triggerTrick(action);
+    };
+    const handleRelease = (e) => {
+        e.preventDefault();
+        btn.classList.remove('pressed');
+        if (action === 'jump') releaseJump();
+        else if (action === 'grind') keys.down = false;
+    };
+
+    btn.addEventListener('touchstart', handlePress, { passive: false });
+    btn.addEventListener('touchend', handleRelease);
+    btn.addEventListener('mousedown', handlePress);
+    btn.addEventListener('mouseup', handleRelease);
+    btn.addEventListener('mouseleave', handleRelease);
+});
+
+const btnMoveLeft = document.getElementById('btnMoveLeft');
+const btnMoveRight = document.getElementById('btnMoveRight');
+
+function bindMoveBtn(el, dirKey) {
+    const onDown = (e) => { e.preventDefault(); sound.init(); keys[dirKey] = true; el.classList.add('pressed'); };
+    const onUp = (e) => { e.preventDefault(); keys[dirKey] = false; el.classList.remove('pressed'); };
+    el.addEventListener('touchstart', onDown, { passive: false });
+    el.addEventListener('touchend', onUp);
+    el.addEventListener('mousedown', onDown);
+    el.addEventListener('mouseup', onUp);
+    el.addEventListener('mouseleave', onUp);
+}
+bindMoveBtn(btnMoveLeft, 'left');
+bindMoveBtn(btnMoveRight, 'right');
+
+// ==========================================
+// 10. INICIALIZAÇÃO DO GAME LOOP
+// ==========================================
+function gameLoop() {
+    update();
+    draw();
+    requestAnimationFrame(gameLoop);
+}
+
+window.onload = function () {
+    resizeCanvas();
+    gameLoop();
+};
+</script>
+</body>
+</html>

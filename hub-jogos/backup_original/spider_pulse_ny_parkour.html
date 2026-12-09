@@ -1,0 +1,1995 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Spider-Pulse: NY Parkour & Web-Swinging</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Inter:wght@400;600;800;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #090a14;
+            font-family: 'Inter', sans-serif;
+        }
+        .font-comic {
+            font-family: 'Bangers', cursive;
+            letter-spacing: 1.5px;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        /* Efeito de retícula estilo HQ sutil */
+        .halftone-overlay {
+            background-image: radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 0);
+            background-size: 16px 16px;
+        }
+        .comic-shadow {
+            box-shadow: 4px 4px 0px #000000;
+        }
+        .comic-shadow-sm {
+            box-shadow: 2px 2px 0px #000000;
+        }
+        .comic-border {
+            border: 2.5px solid #000000;
+        }
+        @keyframes pulseGlow {
+            0%, 100% { transform: scale(1); filter: drop-shadow(0 0 8px rgba(239, 68, 68, 0.6)); }
+            50% { transform: scale(1.04); filter: drop-shadow(0 0 16px rgba(239, 68, 68, 0.95)); }
+        }
+        .animate-hero-btn {
+            animation: pulseGlow 2s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body class="relative text-white">
+
+    <!-- Canvas Principal do Jogo -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- HUD Durante a Partida -->
+    <div id="hud" class="hidden pointer-events-none fixed inset-0 p-4 sm:p-6 flex flex-col justify-between z-10">
+        <!-- Topo do HUD -->
+        <div class="flex justify-between items-start gap-4">
+            <!-- Pontuação e Combo -->
+            <div class="flex flex-col gap-2">
+                <div class="bg-slate-900/85 backdrop-blur-md px-4 py-2 rounded-xl comic-border comic-shadow flex items-baseline gap-3">
+                    <div>
+                        <span class="text-[10px] uppercase tracking-widest text-slate-400 font-bold block">Pontuação</span>
+                        <span id="hudScore" class="text-2xl sm:text-3xl font-black text-white tracking-tight">0</span>
+                    </div>
+                    <div id="comboBadge" class="hidden bg-amber-400 text-black font-comic text-xl sm:text-2xl px-2.5 py-0.5 rounded-lg comic-border transform -rotate-3 transition-transform">
+                        <span id="hudCombo">x1</span>
+                    </div>
+                </div>
+
+                <!-- Barra de Fluxo / Adrenalina -->
+                <div class="bg-slate-900/85 backdrop-blur-md p-2 rounded-xl comic-border comic-shadow-sm w-44 sm:w-56">
+                    <div class="flex justify-between text-[10px] font-extrabold uppercase tracking-wider mb-1">
+                        <span class="text-cyan-400">Fluxo Aranha</span>
+                        <span id="hudSpeed" class="text-amber-300">0 km/h</span>
+                    </div>
+                    <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden border border-black">
+                        <div id="flowBar" class="h-full bg-gradient-to-r from-cyan-400 via-blue-500 to-fuchsia-500 transition-all duration-75" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cargas de Web-Zip e Botões de Controle -->
+            <div class="flex flex-col items-end gap-2">
+                <div class="flex items-center gap-2 pointer-events-auto">
+                    <button id="btnAudio" title="Alternar Som" class="bg-slate-900/90 hover:bg-slate-800 text-white p-2.5 rounded-xl comic-border comic-shadow-sm transition active:translate-y-0.5">
+                        <svg id="iconAudioOn" class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/></svg>
+                        <svg id="iconAudioOff" class="w-5 h-5 text-rose-400 hidden" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/></svg>
+                    </button>
+                    <button id="btnPause" title="Pausar (P ou ESC)" class="bg-slate-900/90 hover:bg-slate-800 text-white p-2.5 rounded-xl comic-border comic-shadow-sm transition active:translate-y-0.5">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    </button>
+                </div>
+
+                <!-- Indicador de Cargas Web-Zip -->
+                <div class="bg-slate-900/85 backdrop-blur-md px-3 py-2 rounded-xl comic-border comic-shadow-sm flex flex-col items-end">
+                    <span class="text-[10px] font-extrabold uppercase tracking-wider text-rose-400 mb-1">Web-Zip (Q / Shift)</span>
+                    <div class="flex gap-1.5" id="zipChargesContainer">
+                        <div class="w-7 h-3 rounded-sm bg-rose-500 border border-black transition-all"></div>
+                        <div class="w-7 h-3 rounded-sm bg-rose-500 border border-black transition-all"></div>
+                        <div class="w-7 h-3 rounded-sm bg-rose-500 border border-black transition-all"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Controles Touch para Mobile / Tablet -->
+        <div id="touchControls" class="flex sm:hidden justify-between items-end pb-2 pointer-events-auto">
+            <div class="flex gap-2">
+                <button id="touchJump" class="w-16 h-16 rounded-2xl bg-blue-600/85 active:bg-blue-500 comic-border comic-shadow flex flex-col items-center justify-center font-bold text-xs">
+                    <span class="text-lg">▲</span>
+                    <span>PULAR</span>
+                </button>
+                <button id="touchSlide" class="w-16 h-16 rounded-2xl bg-amber-500/85 active:bg-amber-400 text-black comic-border comic-shadow flex flex-col items-center justify-center font-extrabold text-xs">
+                    <span class="text-lg">▼</span>
+                    <span>DESLIZAR</span>
+                </button>
+            </div>
+            <div class="flex gap-2">
+                <button id="touchZip" class="w-16 h-16 rounded-2xl bg-purple-600/90 active:bg-purple-500 comic-border comic-shadow flex flex-col items-center justify-center font-bold text-xs">
+                    <span class="text-lg">⚡</span>
+                    <span>ZIP</span>
+                </button>
+                <button id="touchSwing" class="w-20 h-20 rounded-2xl bg-rose-600/90 active:bg-rose-500 comic-border comic-shadow flex flex-col items-center justify-center font-black text-xs">
+                    <span class="text-xl">🕸️</span>
+                    <span>TEIA</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tela Inicial / Menu Principal -->
+    <div id="startScreen" class="fixed inset-0 z-20 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm halftone-overlay overflow-y-auto">
+        <div class="max-w-2xl w-full bg-slate-900/95 rounded-3xl comic-border comic-shadow p-6 sm:p-8 flex flex-col items-center text-center my-auto">
+            <div class="inline-block bg-rose-600 text-white font-comic text-sm sm:text-base px-4 py-1 rounded-full comic-border transform -rotate-2 mb-2">
+                EDIÇÃO NOVA YORK • PARKOUR & TEIA
+            </div>
+            <h1 class="font-comic text-5xl sm:text-7xl text-white tracking-wider drop-shadow-[0_4px_0_#000] leading-none mb-2">
+                SPIDER<span class="text-rose-500">-</span>PULSE
+            </h1>
+            <p class="text-slate-300 text-xs sm:text-sm max-w-md mb-5">
+                Balance entre arranha-céus com física real de pêndulo, execute parkour nos telhados, destrua drones no ar e alcance velocidades supersônicas!
+            </p>
+
+            <!-- Seletor de Traje e Cenário -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full mb-5">
+                <!-- Escolha de Traje -->
+                <div class="bg-slate-800/90 p-3.5 rounded-2xl comic-border">
+                    <span class="text-xs font-extrabold uppercase tracking-wider text-slate-400 block mb-2.5">Escolha seu Traje</span>
+                    <div class="grid grid-cols-3 gap-2" id="suitSelector">
+                        <button data-suit="classic" class="suit-btn active-suit flex flex-col items-center p-2 rounded-xl bg-slate-700 border-2 border-rose-500 transition">
+                            <div class="w-8 h-8 rounded-full bg-gradient-to-br from-red-600 via-red-600 to-blue-700 border-2 border-black mb-1 flex items-center justify-center">
+                                <div class="w-3 h-1.5 bg-white rounded-full"></div>
+                            </div>
+                            <span class="text-[11px] font-bold">Clássico</span>
+                        </button>
+                        <button data-suit="miles" class="suit-btn flex flex-col items-center p-2 rounded-xl bg-slate-900/70 border-2 border-transparent hover:border-slate-500 transition">
+                            <div class="w-8 h-8 rounded-full bg-gradient-to-br from-zinc-900 via-zinc-900 to-red-600 border-2 border-black mb-1 flex items-center justify-center">
+                                <div class="w-3 h-1.5 bg-red-500 rounded-full"></div>
+                            </div>
+                            <span class="text-[11px] font-bold">Aranhaverso</span>
+                        </button>
+                        <button data-suit="symbiote" class="suit-btn flex flex-col items-center p-2 rounded-xl bg-slate-900/70 border-2 border-transparent hover:border-slate-500 transition">
+                            <div class="w-8 h-8 rounded-full bg-gradient-to-br from-neutral-950 to-indigo-950 border-2 border-white/40 mb-1 flex items-center justify-center">
+                                <div class="w-3 h-1.5 bg-white rounded-full"></div>
+                            </div>
+                            <span class="text-[11px] font-bold">Simbionte</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Escolha de Horário / Clima -->
+                <div class="bg-slate-800/90 p-3.5 rounded-2xl comic-border">
+                    <span class="text-xs font-extrabold uppercase tracking-wider text-slate-400 block mb-2.5">Atmosfera de NY</span>
+                    <div class="grid grid-cols-2 gap-2" id="themeSelector">
+                        <button data-theme="sunset" class="theme-btn flex flex-col items-center p-2 rounded-xl bg-slate-700 border-2 border-amber-400 transition">
+                            <div class="w-8 h-8 rounded-full bg-gradient-to-b from-indigo-900 via-rose-500 to-amber-400 border-2 border-black mb-1"></div>
+                            <span class="text-[11px] font-bold">Pôr do Sol</span>
+                        </button>
+                        <button data-theme="cyber" class="theme-btn flex flex-col items-center p-2 rounded-xl bg-slate-900/70 border-2 border-transparent hover:border-slate-500 transition">
+                            <div class="w-8 h-8 rounded-full bg-gradient-to-b from-slate-950 via-purple-900 to-cyan-500 border-2 border-black mb-1"></div>
+                            <span class="text-[11px] font-bold">Noite Neon</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Guia Rápido de Controles -->
+            <div class="w-full bg-slate-950/80 rounded-2xl p-3.5 comic-border mb-6 text-left">
+                <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-400 mb-2 flex items-center justify-between">
+                    <span>Controles Rápidos</span>
+                    <span id="menuHighScore" class="text-cyan-400">Recorde: 0</span>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                    <div class="bg-slate-900 p-2 rounded-lg border border-slate-800">
+                        <span class="font-bold text-rose-400 block">Clique Esq. / E</span>
+                        <span class="text-slate-400 text-[11px]">Segurar Teia & Balançar</span>
+                    </div>
+                    <div class="bg-slate-900 p-2 rounded-lg border border-slate-800">
+                        <span class="font-bold text-purple-400 block">Clique Dir. / Shift</span>
+                        <span class="text-slate-400 text-[11px]">Web-Zip (Impulso)</span>
+                    </div>
+                    <div class="bg-slate-900 p-2 rounded-lg border border-slate-800">
+                        <span class="font-bold text-blue-400 block">Espaço / W / ▲</span>
+                        <span class="text-slate-400 text-[11px]">Pular / Mortal / Parede</span>
+                    </div>
+                    <div class="bg-slate-900 p-2 rounded-lg border border-slate-800">
+                        <span class="font-bold text-amber-400 block">S / ▼ / A-D</span>
+                        <span class="text-slate-400 text-[11px]">Deslizar / Mergulho</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Botão Jogar -->
+            <button id="btnStart" class="animate-hero-btn w-full sm:w-auto px-12 py-4 bg-gradient-to-r from-rose-600 to-red-500 hover:from-rose-500 hover:to-red-400 text-white font-comic text-3xl tracking-wider rounded-2xl comic-border comic-shadow transition transform active:translate-y-1 cursor-pointer">
+                SALTAR PARA AÇÃO!
+            </button>
+        </div>
+    </div>
+
+    <!-- Tela de Pausa -->
+    <div id="pauseScreen" class="hidden fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+        <div class="max-w-sm w-full bg-slate-900 rounded-3xl comic-border comic-shadow p-6 text-center">
+            <h2 class="font-comic text-5xl text-amber-400 drop-shadow-[0_3px_0_#000] mb-2">PAUSADO</h2>
+            <p class="text-slate-400 text-sm mb-6">Respire fundo antes de voltar para os céus de Manhattan.</p>
+            <div class="flex flex-col gap-3">
+                <button id="btnResume" class="w-full py-3 bg-emerald-500 hover:bg-emerald-400 text-black font-comic text-2xl rounded-xl comic-border comic-shadow-sm transition">
+                    CONTINUAR
+                </button>
+                <button id="btnRestartFromPause" class="w-full py-3 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded-xl comic-border comic-shadow-sm transition">
+                    REINICIAR CORRIDA
+                </button>
+                <button id="btnMenuFromPause" class="w-full py-2.5 bg-slate-950 hover:bg-slate-800 text-slate-300 text-sm font-semibold rounded-xl border border-slate-700 transition">
+                    TROCAR TRAJE / MENU
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tela de Game Over -->
+    <div id="gameOverScreen" class="hidden fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md halftone-overlay">
+        <div class="max-w-md w-full bg-slate-900 rounded-3xl comic-border comic-shadow p-6 sm:p-8 text-center">
+            <div id="newRecordBadge" class="hidden inline-block bg-amber-400 text-black font-comic text-base px-4 py-0.5 rounded-full comic-border transform rotate-2 mb-2">
+                NOVO RECORDE MUNDIAL!
+            </div>
+            <h2 id="gameOverReason" class="font-comic text-5xl text-rose-500 drop-shadow-[0_3px_0_#000] leading-none mb-2">
+                QUEDA LIVRE!
+            </h2>
+            <p class="text-slate-400 text-xs sm:text-sm mb-5">Mesmo os maiores heróis precisam levantar e tentar de novo.</p>
+
+            <!-- Estatísticas da Corrida -->
+            <div class="grid grid-cols-2 gap-3 mb-6 text-left">
+                <div class="bg-slate-950/90 p-3 rounded-xl comic-border">
+                    <span class="text-[10px] uppercase text-slate-400 font-bold block">Pontuação Final</span>
+                    <span id="statScore" class="text-2xl font-black text-white">0</span>
+                </div>
+                <div class="bg-slate-950/90 p-3 rounded-xl comic-border">
+                    <span class="text-[10px] uppercase text-slate-400 font-bold block">Recorde</span>
+                    <span id="statBest" class="text-2xl font-black text-amber-400">0</span>
+                </div>
+                <div class="bg-slate-950/90 p-3 rounded-xl comic-border">
+                    <span class="text-[10px] uppercase text-slate-400 font-bold block">Distância</span>
+                    <span id="statDist" class="text-lg font-extrabold text-cyan-400">0 m</span>
+                </div>
+                <div class="bg-slate-950/90 p-3 rounded-xl comic-border">
+                    <span class="text-[10px] uppercase text-slate-400 font-bold block">Velocidade Máx.</span>
+                    <span id="statMaxSpeed" class="text-lg font-extrabold text-rose-400">0 km/h</span>
+                </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-3">
+                <button id="btnPlayAgain" class="flex-1 py-3.5 bg-gradient-to-r from-rose-600 to-red-500 hover:from-rose-500 hover:to-red-400 text-white font-comic text-2xl rounded-xl comic-border comic-shadow transition active:translate-y-0.5 cursor-pointer">
+                    JOGAR NOVAMENTE
+                </button>
+                <button id="btnBackMenu" class="py-3.5 px-5 bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm rounded-xl comic-border comic-shadow transition cursor-pointer">
+                    MENU
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * SPIDER-PULSE: NY PARKOUR & WEB-SWINGING
+         * Motor de Física 2D, Renderização Procedural Estilo HQ e Áudio Sintetizado
+         * ============================================================================
+         */
+
+        // --- SISTEMA DE ÁUDIO SINTETIZADO (WEB AUDIO API) ---
+        class SoundSystem {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+                this.windGain = null;
+                this.windFilter = null;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                    this.setupWindSound();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            setupWindSound() {
+                // Cria ruído branco contínuo filtrado para simular vento em alta velocidade
+                const bufferSize = 2 * this.ctx.sampleRate;
+                const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const output = noiseBuffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    output[i] = Math.random() * 2 - 1;
+                }
+
+                const whiteNoise = this.ctx.createBufferSource();
+                whiteNoise.buffer = noiseBuffer;
+                whiteNoise.loop = true;
+
+                this.windFilter = this.ctx.createBiquadFilter();
+                this.windFilter.type = 'bandpass';
+                this.windFilter.frequency.value = 300;
+                this.windFilter.Q.value = 2.5;
+
+                this.windGain = this.ctx.createGain();
+                this.windGain.gain.value = 0;
+
+                whiteNoise.connect(this.windFilter);
+                this.windFilter.connect(this.windGain);
+                this.windGain.connect(this.ctx.destination);
+                whiteNoise.start(0);
+            }
+
+            updateWind(speedRatio, isPlaying) {
+                if (!this.ctx || !this.windGain) return;
+                if (this.muted || !isPlaying || speedRatio < 0.35) {
+                    this.windGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.1);
+                    return;
+                }
+                const intensity = Math.min(1, (speedRatio - 0.35) / 0.65);
+                this.windGain.gain.setTargetAtTime(intensity * 0.12, this.ctx.currentTime, 0.08);
+                this.windFilter.frequency.setTargetAtTime(280 + intensity * 750, this.ctx.currentTime, 0.08);
+            }
+
+            playThwip() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+
+                // Disparo agudo + estalo de teia
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(950, now);
+                osc.frequency.exponentialRampToValueAtTime(220, now + 0.11);
+
+                gain.gain.setValueAtTime(0.22, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.12);
+            }
+
+            playWebZip() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(320, now);
+                osc.frequency.exponentialRampToValueAtTime(1400, now + 0.16);
+
+                gain.gain.setValueAtTime(0.25, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.18);
+            }
+
+            playJump(isDouble = false) {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                const startFreq = isDouble ? 280 : 180;
+                const endFreq = isDouble ? 640 : 420;
+
+                osc.frequency.setValueAtTime(startFreq, now);
+                osc.frequency.exponentialRampToValueAtTime(endFreq, now + 0.14);
+
+                gain.gain.setValueAtTime(0.18, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.15);
+            }
+
+            playCollect(combo = 1) {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                const baseFreq = Math.min(1200, 520 + combo * 45);
+                osc.frequency.setValueAtTime(baseFreq, now);
+                osc.frequency.setValueAtTime(baseFreq * 1.25, now + 0.06);
+
+                gain.gain.setValueAtTime(0.16, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.18);
+            }
+
+            playSmash() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(160, now);
+                osc.frequency.exponentialRampToValueAtTime(42, now + 0.22);
+
+                gain.gain.setValueAtTime(0.28, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.24);
+            }
+
+            playHurt() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(190, now);
+                osc.frequency.linearRampToValueAtTime(55, now + 0.35);
+
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.36);
+            }
+        }
+
+        const sound = new SoundSystem();
+
+        // --- CONFIGURAÇÕES VISUAIS (TRAJES E TEMAS) ---
+        const SUITS = {
+            classic: {
+                primary: '#e11d48',    // Vermelho vibrante
+                secondary: '#1d4ed8',  // Azul clássico
+                eyes: '#ffffff',
+                eyeBorder: '#000000',
+                web: '#ffffff',
+                trail: 'rgba(225, 29, 72, 0.45)'
+            },
+            miles: {
+                primary: '#18181b',    // Preto fosco
+                secondary: '#dc2626',  // Detalhes vermelho neon
+                eyes: '#ef4444',
+                eyeBorder: '#ffffff',
+                web: '#fca5a5',
+                trail: 'rgba(239, 68, 68, 0.5)'
+            },
+            symbiote: {
+                primary: '#09090b',    // Preto profundo
+                secondary: '#312e81',  // Reflexo índigo escuro
+                eyes: '#ffffff',
+                eyeBorder: '#000000',
+                web: '#e2e8f0',
+                trail: 'rgba(139, 92, 246, 0.45)'
+            }
+        };
+
+        const THEMES = {
+            sunset: {
+                skyTop: '#1e1b4b',
+                skyMid: '#be185d',
+                skyBottom: '#f59e0b',
+                sunColor: '#fef08a',
+                farBuilding: '#2e1065',
+                midBuilding: '#4c1d95',
+                nearBuilding: '#1e1b4b',
+                nearRoof: '#f43f5e',
+                windowLit: '#fde047',
+                windowDim: '#312e81'
+            },
+            cyber: {
+                skyTop: '#020617',
+                skyMid: '#1e1b4b',
+                skyBottom: '#0891b2',
+                sunColor: '#22d3ee',
+                farBuilding: '#0f172a',
+                midBuilding: '#1e293b',
+                nearBuilding: '#090d16',
+                nearRoof: '#06b6d4',
+                windowLit: '#38bdf8',
+                windowDim: '#1e293b'
+            }
+        };
+
+        // --- VARIÁVEIS GLOBAIS DO CANVAS E ESTADO ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+
+        function resizeCanvas() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width;
+            canvas.height = height;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        let gameState = 'START'; // START, PLAYING, PAUSED, GAMEOVER
+        let selectedSuit = 'classic';
+        let selectedTheme = 'sunset';
+        let highScore = parseInt(localStorage.getItem('spiderPulseHighScore') || '0', 10);
+        document.getElementById('menuHighScore').textContent = `Recorde: ${highScore.toLocaleString('pt-BR')}`;
+
+        // --- ENTIDADES E FÍSICA DO JOGO ---
+        const GRAVITY = 1650;          // Gravidade vertical (px/s²)
+        const BASE_RUN_SPEED = 460;    // Velocidade base de corrida nos telhados
+        const MAX_SPEED = 1450;        // Limite de velocidade supersônica
+        const ABYSS_Y = 1200;          // Limite inferior de queda
+
+        let camera = {
+            x: 0,
+            y: 0,
+            zoom: 1,
+            shake: 0
+        };
+
+        let stats = {
+            score: 0,
+            distance: 0,
+            maxSpeedKmh: 0,
+            combo: 1,
+            comboTimer: 0,
+            flow: 0 // 0 a 100
+        };
+
+        // Jogador (Herói Aracnídeo)
+        const player = {
+            x: 150,
+            y: 200,
+            vx: BASE_RUN_SPEED,
+            vy: 0,
+            radius: 18,
+            grounded: false,
+            wallRunning: false,
+            sliding: false,
+            slideTimer: 0,
+            jumpsLeft: 2,
+            flipAngle: 0,
+            isFlipping: false,
+            runCycle: 0,
+            // Mecânica de Teia (Pêndulo)
+            swinging: false,
+            anchorX: 0,
+            anchorY: 0,
+            ropeLength: 0,
+            // Web-Zip
+            zipCharges: 3,
+            maxZipCharges: 3,
+            zipRechargeTimer: 0,
+            zippingTimer: 0,
+            // Sentido Aranha
+            spiderSense: 0,
+            trail: []
+        };
+
+        let buildings = [];
+        let drones = [];
+        let orbs = [];
+        let particles = [];
+        let comicPopups = [];
+        let bgBuildingsFar = [];
+        let bgBuildingsMid = [];
+
+        // Controles Ativos
+        const keys = {
+            left: false,
+            right: false,
+            up: false,
+            down: false,
+            swing: false
+        };
+
+        // --- INICIALIZAÇÃO DO MUNDO ---
+        function initBackgroundCity() {
+            bgBuildingsFar = [];
+            bgBuildingsMid = [];
+            for (let i = 0; i < 28; i++) {
+                bgBuildingsFar.push({
+                    x: i * 140,
+                    w: 90 + Math.random() * 80,
+                    h: 250 + Math.random() * 320,
+                    spire: Math.random() > 0.65
+                });
+            }
+            for (let i = 0; i < 22; i++) {
+                bgBuildingsMid.push({
+                    x: i * 190,
+                    w: 110 + Math.random() * 100,
+                    h: 180 + Math.random() * 260,
+                    antenna: Math.random() > 0.5
+                });
+            }
+        }
+
+        function resetGame() {
+            stats = {
+                score: 0,
+                distance: 0,
+                maxSpeedKmh: 0,
+                combo: 1,
+                comboTimer: 0,
+                flow: 0
+            };
+
+            player.x = 180;
+            player.y = 220;
+            player.vx = BASE_RUN_SPEED;
+            player.vy = 0;
+            player.grounded = false;
+            player.wallRunning = false;
+            player.sliding = false;
+            player.slideTimer = 0;
+            player.jumpsLeft = 2;
+            player.flipAngle = 0;
+            player.isFlipping = false;
+            player.swinging = false;
+            player.zipCharges = 3;
+            player.zipRechargeTimer = 0;
+            player.zippingTimer = 0;
+            player.spiderSense = 0;
+            player.trail = [];
+
+            buildings = [];
+            drones = [];
+            orbs = [];
+            particles = [];
+            comicPopups = [];
+
+            // Prédio inicial largo e seguro
+            buildings.push({
+                x: -100,
+                y: 340,
+                w: 950,
+                h: 900,
+                windows: generateWindows(950, 900),
+                obstacles: [],
+                ramp: true,
+                billboard: { text: 'DAILY BUGLE', color: '#ef4444' }
+            });
+
+            // Gera prédios iniciais à frente
+            for (let i = 0; i < 8; i++) {
+                spawnNextBuilding();
+            }
+
+            camera.x = player.x - width * 0.25;
+            camera.y = player.y - height * 0.5;
+            camera.zoom = 1;
+            camera.shake = 0;
+
+            updateHUD();
+        }
+
+        function generateWindows(bw, bh) {
+            const cols = Math.floor((bw - 30) / 26);
+            const rows = Math.floor((bh - 40) / 34);
+            const grid = [];
+            for (let r = 0; r < Math.min(rows, 18); r++) {
+                const rowArr = [];
+                for (let c = 0; c < cols; c++) {
+                    rowArr.push(Math.random() > 0.42);
+                }
+                grid.push(rowArr);
+            }
+            return grid;
+        }
+
+        function spawnNextBuilding() {
+            const last = buildings[buildings.length - 1];
+            const difficulty = Math.min(1, stats.distance / 3500);
+
+            // Vãos entre prédios aumentam gradualmente, incentivando o balanço de teia
+            const minGap = 150 + difficulty * 140;
+            const maxGap = 360 + difficulty * 260;
+            const gap = minGap + Math.random() * (maxGap - minGap);
+
+            const bWidth = 340 + Math.random() * 480;
+            // Variação suave de altura para manter fluidez e oportunidades de mergulho
+            const deltaY = (Math.random() - 0.48) * 210;
+            const bTop = Math.max(170, Math.min(540, last.y + deltaY));
+            const bX = last.x + last.w + gap;
+
+            const obstacles = [];
+            // Adiciona obstáculos que exigem deslizar (slide) ou pular em prédios largos
+            if (bWidth > 420 && Math.random() > 0.35) {
+                const obsX = bX + 140 + Math.random() * (bWidth - 260);
+                const isHighBeam = Math.random() > 0.45; // Estrutura suspensa para dar slide por baixo
+                obstacles.push({
+                    x: obsX,
+                    y: isHighBeam ? bTop - 68 : bTop - 36,
+                    w: isHighBeam ? 75 : 44,
+                    h: isHighBeam ? 42 : 36,
+                    type: isHighBeam ? 'beam' : 'ac_unit'
+                });
+            }
+
+            const hasRamp = Math.random() > 0.55;
+            const billboards = [
+                { text: 'OSCORP', color: '#10b981' },
+                { text: 'STARK', color: '#3b82f6' },
+                { text: 'BUGLE', color: '#ef4444' },
+                { text: 'QUEENS', color: '#f59e0b' }
+            ];
+
+            buildings.push({
+                x: bX,
+                y: bTop,
+                w: bWidth,
+                h: 900,
+                windows: generateWindows(bWidth, 900),
+                obstacles,
+                ramp: hasRamp,
+                billboard: Math.random() > 0.65 ? billboards[Math.floor(Math.random() * billboards.length)] : null
+            });
+
+            // Adiciona Orbes de Energia em arco sobre o vão (guia visual de balanço!)
+            const arcCount = 3 + Math.floor(Math.random() * 3);
+            for (let i = 0; i < arcCount; i++) {
+                const t = (i + 1) / (arcCount + 1);
+                const ox = last.x + last.w + gap * t;
+                const arcDip = Math.sin(t * Math.PI) * 90;
+                const oy = Math.min(last.y, bTop) - 70 + arcDip;
+                orbs.push({
+                    x: ox,
+                    y: oy,
+                    radius: 11,
+                    collected: false,
+                    pulse: Math.random() * Math.PI * 2
+                });
+            }
+
+            // Adiciona Drones Patrulheiros ocasionalmente
+            if (Math.random() < 0.38 + difficulty * 0.25) {
+                drones.push({
+                    x: bX + bWidth * 0.5,
+                    y: bTop - 130 - Math.random() * 90,
+                    baseY: bTop - 130 - Math.random() * 90,
+                    vx: -90 - Math.random() * 70,
+                    radius: 20,
+                    phase: Math.random() * Math.PI * 2,
+                    destroyed: false
+                });
+            }
+        }
+
+        // --- EFEITOS VISUAIS E PARTÍCULAS ---
+        function spawnParticles(x, y, color, count = 10, speed = 220) {
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const mag = (0.3 + Math.random() * 0.7) * speed;
+                particles.push({
+                    x,
+                    y,
+                    vx: Math.cos(angle) * mag,
+                    vy: Math.sin(angle) * mag,
+                    life: 0.35 + Math.random() * 0.35,
+                    maxLife: 0.7,
+                    size: 2.5 + Math.random() * 4,
+                    color
+                });
+            }
+        }
+
+        function spawnComicPopup(x, y, text, color = '#fde047') {
+            comicPopups.push({
+                x,
+                y,
+                vy: -75,
+                text,
+                color,
+                life: 0.85,
+                maxLife: 0.85,
+                angle: (Math.random() - 0.5) * 0.35
+            });
+        }
+
+        function addCombo(points, label = null, popupColor = '#fde047') {
+            stats.combo = Math.min(25, stats.combo + 1);
+            stats.comboTimer = 3.8;
+            stats.flow = Math.min(100, stats.flow + 14);
+            stats.score += Math.round(points * stats.combo);
+
+            if (label) {
+                spawnComicPopup(player.x + 15, player.y - 45, label, popupColor);
+            }
+        }
+
+        // --- AÇÕES DO JOGADOR (TEIA, PULO, SLIDE, WEB-ZIP) ---
+        function startWebSwing() {
+            if (gameState !== 'PLAYING' || player.swinging) return;
+
+            // Encontra o melhor ponto de ancoragem à frente e acima do herói
+            let bestAnchorX = player.x + 240;
+            let bestAnchorY = player.y - 290;
+
+            // Tenta ancorar no topo de um prédio alto próximo ou no "céu/guindastes" acima
+            for (const b of buildings) {
+                if (b.x + b.w > player.x + 80 && b.x < player.x + 520) {
+                    if (b.y < player.y - 90) {
+                        bestAnchorX = Math.max(b.x + 20, Math.min(b.x + b.w - 20, player.x + 220));
+                        bestAnchorY = b.y;
+                        break;
+                    }
+                }
+            }
+
+            // Garante que a âncora esteja sempre bem acima do jogador para criar arco de pêndulo
+            if (bestAnchorY > player.y - 140) {
+                bestAnchorY = player.y - 280;
+            }
+
+            const dx = bestAnchorX - player.x;
+            const dy = bestAnchorY - player.y;
+            const dist = Math.hypot(dx, dy);
+
+            player.swinging = true;
+            player.grounded = false;
+            player.wallRunning = false;
+            player.sliding = false;
+            player.isFlipping = false;
+            player.anchorX = bestAnchorX;
+            player.anchorY = bestAnchorY;
+            player.ropeLength = Math.max(150, Math.min(420, dist));
+
+            // Pequeno impulso inicial ao engatar a teia
+            if (player.vy > 120) {
+                player.vy *= 0.65;
+            }
+            player.vx = Math.max(player.vx, BASE_RUN_SPEED * 1.05);
+
+            sound.playThwip();
+            spawnParticles(player.x + 12, player.y - 10, '#ffffff', 7, 150);
+            spawnComicPopup(player.x - 10, player.y - 35, 'THWIP!', '#ffffff');
+        }
+
+        function releaseWebSwing() {
+            if (!player.swinging) return;
+            player.swinging = false;
+            player.jumpsLeft = 1; // Permite um salto mortal acrobático após soltar a teia!
+
+            // Impulso extra se soltar subindo (no ápice do balanço)
+            if (player.vy < 0) {
+                player.vx = Math.min(MAX_SPEED, player.vx * 1.14 + 65);
+                player.vy -= 110;
+                player.isFlipping = true;
+                player.flipAngle = 0;
+                addCombo(50, 'IMPULSO!', '#38bdf8');
+                spawnParticles(player.x, player.y, '#38bdf8', 10, 200);
+            }
+        }
+
+        function triggerWebZip() {
+            if (gameState !== 'PLAYING' || player.zipCharges <= 0 || player.zippingTimer > 0) return;
+
+            player.zipCharges--;
+            player.swinging = false;
+            player.grounded = false;
+            player.wallRunning = false;
+            player.sliding = false;
+            player.zippingTimer = 0.22;
+            player.jumpsLeft = 2;
+
+            // Puxa o jogador para frente e levemente para cima em alta velocidade
+            player.vx = Math.min(MAX_SPEED, Math.max(player.vx + 360, 920));
+            player.vy = -240;
+
+            sound.playWebZip();
+            camera.shake = 6;
+            addCombo(75, 'WEB-ZIP!', '#c084fc');
+            spawnParticles(player.x, player.y, '#c084fc', 16, 280);
+        }
+
+        function triggerJump() {
+            if (gameState !== 'PLAYING') return;
+
+            // Se estiver balançando na teia, soltar com Espaço dá um super salto acrobático!
+            if (player.swinging) {
+                releaseWebSwing();
+                player.vy = -560;
+                player.vx = Math.min(MAX_SPEED, player.vx + 95);
+                player.isFlipping = true;
+                player.flipAngle = 0;
+                sound.playJump(true);
+                return;
+            }
+
+            // Salto da Parede (Wall-Jump)
+            if (player.wallRunning) {
+                player.wallRunning = false;
+                player.vy = -640;
+                player.vx = Math.max(BASE_RUN_SPEED * 1.15, player.vx + 120);
+                player.jumpsLeft = 1;
+                player.isFlipping = true;
+                player.flipAngle = 0;
+                sound.playJump(true);
+                addCombo(60, 'WALL-JUMP!', '#4ade80');
+                spawnParticles(player.x + 15, player.y, '#ffffff', 12, 220);
+                return;
+            }
+
+            // Salto no Telhado ou Salto Duplo no Ar
+            if (player.grounded || player.jumpsLeft > 0) {
+                const isSecondJump = !player.grounded;
+                player.grounded = false;
+                player.sliding = false;
+                player.vy = isSecondJump ? -580 : -610;
+                player.jumpsLeft--;
+
+                if (isSecondJump) {
+                    player.isFlipping = true;
+                    player.flipAngle = 0;
+                    addCombo(30, 'MORTAL!', '#fbbf24');
+                    spawnParticles(player.x, player.y + 15, '#ffffff', 8, 160);
+                } else {
+                    spawnParticles(player.x, player.y + 18, '#cbd5e1', 6, 120);
+                }
+                sound.playJump(isSecondJump);
+            }
+        }
+
+        function triggerSlideOrDive() {
+            if (gameState !== 'PLAYING') return;
+
+            if (player.swinging) {
+                releaseWebSwing();
+            }
+
+            if (player.grounded) {
+                player.sliding = true;
+                player.slideTimer = 0.65;
+                player.vx = Math.min(MAX_SPEED, player.vx + 85);
+                spawnParticles(player.x, player.y + 16, '#94a3b8', 6, 130);
+            } else {
+                // Mergulho rápido no ar (Fast Dive) para ganhar velocidade ao balançar
+                player.vy = Math.max(player.vy + 450, 720);
+            }
+        }
+
+        // --- CONTROLES DE TECLADO, MOUSE E TOUCH ---
+        window.addEventListener('keydown', (e) => {
+            if (e.repeat) return;
+            const code = e.code;
+
+            if (code === 'Escape' || code === 'KeyP') {
+                if (gameState === 'PLAYING') pauseGame();
+                else if (gameState === 'PAUSED') resumeGame();
+                return;
+            }
+
+            if (gameState !== 'PLAYING') return;
+
+            if (code === 'Space' || code === 'KeyW' || code === 'ArrowUp') {
+                e.preventDefault();
+                keys.up = true;
+                triggerJump();
+            }
+            if (code === 'KeyS' || code === 'ArrowDown') {
+                e.preventDefault();
+                keys.down = true;
+                triggerSlideOrDive();
+            }
+            if (code === 'KeyA' || code === 'ArrowLeft') keys.left = true;
+            if (code === 'KeyD' || code === 'ArrowRight') keys.right = true;
+
+            if (code === 'KeyE') {
+                keys.swing = true;
+                startWebSwing();
+            }
+            if (code === 'ShiftLeft' || code === 'ShiftRight' || code === 'KeyQ' || code === 'KeyF') {
+                e.preventDefault();
+                triggerWebZip();
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            const code = e.code;
+            if (code === 'Space' || code === 'KeyW' || code === 'ArrowUp') keys.up = false;
+            if (code === 'KeyS' || code === 'ArrowDown') keys.down = false;
+            if (code === 'KeyA' || code === 'ArrowLeft') keys.left = false;
+            if (code === 'KeyD' || code === 'ArrowRight') keys.right = false;
+            if (code === 'KeyE') {
+                keys.swing = false;
+                releaseWebSwing();
+            }
+        });
+
+        // Mouse no Canvas
+        canvas.addEventListener('mousedown', (e) => {
+            if (gameState !== 'PLAYING') return;
+            if (e.button === 0) {
+                startWebSwing();
+            } else if (e.button === 2) {
+                triggerWebZip();
+            }
+        });
+
+        window.addEventListener('mouseup', (e) => {
+            if (e.button === 0) {
+                releaseWebSwing();
+            }
+        });
+
+        canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        // Controles Touch Mobile
+        const bindTouch = (id, onStart, onEnd = null) => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                onStart();
+            }, { passive: false });
+            if (onEnd) {
+                el.addEventListener('touchend', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onEnd();
+                }, { passive: false });
+            }
+        };
+
+        bindTouch('touchJump', triggerJump);
+        bindTouch('touchSlide', triggerSlideOrDive);
+        bindTouch('touchZip', triggerWebZip);
+        bindTouch('touchSwing', startWebSwing, releaseWebSwing);
+
+        // Permite tocar diretamente na tela no mobile para lançar teia se não clicar nos botões
+        canvas.addEventListener('touchstart', (e) => {
+            if (gameState === 'PLAYING') {
+                e.preventDefault();
+                startWebSwing();
+            }
+        }, { passive: false });
+
+        canvas.addEventListener('touchend', (e) => {
+            if (gameState === 'PLAYING') {
+                e.preventDefault();
+                releaseWebSwing();
+            }
+        }, { passive: false });
+
+        // --- ATUALIZAÇÃO DA FÍSICA E LÓGICA (UPDATE) ---
+        function update(dt) {
+            if (gameState !== 'PLAYING') return;
+
+            // Limita dt para evitar saltos bruscos ao trocar de aba
+            dt = Math.min(dt, 0.05);
+
+            // Recarga de Web-Zip
+            if (player.zipCharges < player.maxZipCharges) {
+                player.zipRechargeTimer += dt;
+                if (player.zipRechargeTimer >= 2.6) {
+                    player.zipCharges++;
+                    player.zipRechargeTimer = 0;
+                }
+            }
+
+            // Temporizador do Combo
+            if (stats.combo > 1) {
+                stats.comboTimer -= dt;
+                if (stats.comboTimer <= 0) {
+                    stats.combo = 1;
+                }
+            }
+            stats.flow = Math.max(0, stats.flow - dt * 6);
+
+            // Controle horizontal fino (A/D ou Setas)
+            if (keys.right) {
+                player.vx = Math.min(MAX_SPEED, player.vx + 480 * dt);
+            } else if (keys.left) {
+                player.vx = Math.max(BASE_RUN_SPEED * 0.75, player.vx - 450 * dt);
+            }
+
+            // Velocidade alvo mínima aumenta progressivamente com a distância
+            const progressiveMinSpeed = Math.min(760, BASE_RUN_SPEED + stats.distance * 0.045);
+
+            // --- FÍSICA DE MOVIMENTO ---
+            if (player.zippingTimer > 0) {
+                player.zippingTimer -= dt;
+                // Durante Web-Zip, gravidade reduzida e rastro intenso
+                player.vy += GRAVITY * 0.25 * dt;
+            } else if (player.swinging) {
+                // FÍSICA DE PÊNDULO REAL NA TEIA
+                player.vy += GRAVITY * 1.15 * dt;
+                // Impulso suave de balanço para frente
+                player.vx += 260 * dt;
+
+                // Avança posição
+                player.x += player.vx * dt;
+                player.y += player.vy * dt;
+
+                // Restrição da corda (tensão na teia)
+                const dx = player.x - player.anchorX;
+                const dy = player.y - player.anchorY;
+                const dist = Math.hypot(dx, dy);
+
+                if (dist > player.ropeLength) {
+                    const nx = dx / dist;
+                    const ny = dy / dist;
+
+                    // Reposiciona exatamente no raio da teia
+                    player.x = player.anchorX + nx * player.ropeLength;
+                    player.y = player.anchorY + ny * player.ropeLength;
+
+                    // Projeta o vetor velocidade perpendicular à corda (conservação de momento angular!)
+                    const radialVel = player.vx * nx + player.vy * ny;
+                    if (radialVel > 0) {
+                        player.vx -= radialVel * nx;
+                        player.vy -= radialVel * ny;
+                        // Pequeno ganho de eficiência aerodinâmica no pêndulo
+                        player.vx *= 1.003;
+                    }
+                }
+
+                // Solta automaticamente se passar muito à frente do ponto de ancoragem e começar a cair
+                if (player.x > player.anchorX + player.ropeLength * 0.88 && player.vy > 80) {
+                    releaseWebSwing();
+                }
+            } else {
+                // MOVIMENTO LIVRE / CORRIDA / WALL-RUN
+                if (player.wallRunning) {
+                    player.vy = Math.min(player.vy + GRAVITY * 0.25 * dt, 110);
+                } else {
+                    player.vy += GRAVITY * dt;
+                }
+
+                if (player.grounded) {
+                    // Mantém velocidade fluida de parkour nos telhados
+                    if (player.vx < progressiveMinSpeed) {
+                        player.vx += (progressiveMinSpeed - player.vx) * 5 * dt;
+                    } else {
+                        // Atrito suave quando está muito rápido no chão
+                        player.vx -= (player.vx - progressiveMinSpeed) * 0.65 * dt;
+                    }
+                } else {
+                    if (player.vx < progressiveMinSpeed * 0.9) {
+                        player.vx += 240 * dt;
+                    }
+                }
+
+                player.x += player.vx * dt;
+                player.y += player.vy * dt;
+            }
+
+            // Limita velocidade máxima
+            player.vx = Math.min(MAX_SPEED, player.vx);
+
+            // Atualiza Slide
+            if (player.sliding) {
+                player.slideTimer -= dt;
+                if (player.slideTimer <= 0 && !keys.down) {
+                    player.sliding = false;
+                }
+            }
+
+            // Animação de Mortal no Ar
+            if (player.isFlipping) {
+                player.flipAngle += 14 * dt;
+                if (player.flipAngle >= Math.PI * 2) {
+                    player.flipAngle = 0;
+                    player.isFlipping = false;
+                }
+            }
+
+            // --- COLISÕES COM PRÉDIOS (TELHADOS, RAMPAS, PAREDES E OBSTÁCULOS) ---
+            const prevGrounded = player.grounded;
+            player.grounded = false;
+            player.wallRunning = false;
+
+            const hitboxHeight = player.sliding ? 18 : 36;
+            const feetY = player.y + 18;
+            const headY = feetY - hitboxHeight;
+
+            for (const b of buildings) {
+                // Verifica sobreposição horizontal com o prédio
+                if (player.x + 14 > b.x && player.x - 14 < b.x + b.w) {
+                    // 1. Aterrissagem no Telhado
+                    if (player.vy >= 0 && feetY >= b.y && feetY - player.vy * dt <= b.y + 28) {
+                        player.y = b.y - 18;
+                        player.vy = 0;
+                        player.grounded = true;
+                        player.jumpsLeft = 2;
+
+                        if (player.swinging) {
+                            player.swinging = false;
+                        }
+
+                        // Aterrissagem estilosa após salto mortal!
+                        if (player.isFlipping) {
+                            player.isFlipping = false;
+                            player.flipAngle = 0;
+                            player.vx = Math.min(MAX_SPEED, player.vx + 110);
+                            addCombo(80, 'POUSO PERFEITO!', '#4ade80');
+                            spawnParticles(player.x, b.y, '#4ade80', 12, 200);
+                        } else if (!prevGrounded) {
+                            spawnParticles(player.x, b.y, '#cbd5e1', 6, 120);
+                        }
+
+                        // Rampa no final do prédio dá impulso de salto automático!
+                        if (b.ramp && player.x > b.x + b.w - 55) {
+                            player.vy = -540;
+                            player.vx = Math.min(MAX_SPEED, player.vx + 90);
+                            player.grounded = false;
+                            player.isFlipping = true;
+                            player.flipAngle = 0;
+                            sound.playJump(true);
+                            addCombo(65, 'RAMPA!', '#38bdf8');
+                        }
+                    }
+                    // 2. Corrida na Parede Lateral (Wall-Run) se bater na quina abaixo do telhado
+                    else if (feetY > b.y + 28 && player.x - 14 < b.x + 18) {
+                        player.x = b.x - 14;
+                        player.wallRunning = true;
+                        player.swinging = false;
+                        player.jumpsLeft = 2;
+                        if (Math.random() > 0.5) {
+                            spawnParticles(b.x, player.y, '#ffffff', 1, 80);
+                        }
+                    }
+
+                    // 3. Obstáculos nos Telhados (Antenas / Vigas / Ar-Condicionado)
+                    if (player.grounded) {
+                        for (const obs of b.obstacles) {
+                            if (player.x + 10 > obs.x && player.x - 10 < obs.x + obs.w) {
+                                // Se for viga alta ('beam') e estiver deslizando, passa por baixo com estilo!
+                                if (obs.type === 'beam' && player.sliding) {
+                                    if (!obs.passed) {
+                                        obs.passed = true;
+                                        addCombo(90, 'DESLIZE!', '#fbbf24');
+                                        sound.playCollect(stats.combo);
+                                    }
+                                } else if (feetY > obs.y && headY < obs.y + obs.h) {
+                                    // Tropeça no obstáculo: perde combo e velocidade (não mata instantaneamente, dá chance de recuperar)
+                                    if (!obs.hit) {
+                                        obs.hit = true;
+                                        player.vx = BASE_RUN_SPEED * 0.72;
+                                        player.vy = -260;
+                                        player.grounded = false;
+                                        stats.combo = 1;
+                                        camera.shake = 10;
+                                        sound.playHurt();
+                                        spawnParticles(player.x, player.y, '#ef4444', 14, 240);
+                                        spawnComicPopup(player.x, player.y - 30, 'UFF!', '#ef4444');
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // --- SENTIDO ARANHA E DRONES ---
+            let nearestThreatDist = 9999;
+            for (const d of drones) {
+                if (d.destroyed) continue;
+                d.phase += dt * 3.5;
+                d.x += d.vx * dt;
+                d.y = d.baseY + Math.sin(d.phase) * 24;
+
+                const dist = Math.hypot(player.x - d.x, player.y - d.y);
+                if (dist < nearestThreatDist) {
+                    nearestThreatDist = dist;
+                }
+
+                // Colisão com Drone
+                if (dist < player.radius + d.radius + 6) {
+                    // Se o jogador estiver atacando (mergulhando, dando mortal, web-zip ou vindo de cima), destrói o drone!
+                    const isAttacking = !player.grounded && (player.vy > 80 || player.isFlipping || player.zippingTimer > 0 || player.y < d.y - 5);
+                    if (isAttacking) {
+                        d.destroyed = true;
+                        player.vy = -490; // Quica no drone para continuar no ar!
+                        player.vx = Math.min(MAX_SPEED, player.vx + 110);
+                        player.jumpsLeft = 2;
+                        player.isFlipping = true;
+                        player.flipAngle = 0;
+                        camera.shake = 9;
+                        sound.playSmash();
+                        addCombo(150, 'SMASH!', '#f43f5e');
+                        spawnParticles(d.x, d.y, '#f59e0b', 22, 320);
+                        spawnParticles(d.x, d.y, '#ef4444', 14, 260);
+                    } else {
+                        // Dano do drone: joga para trás/baixo e quebra combo
+                        d.destroyed = true;
+                        player.vx = Math.max(260, player.vx * 0.6);
+                        player.vy = -220;
+                        player.swinging = false;
+                        stats.combo = 1;
+                        camera.shake = 14;
+                        sound.playHurt();
+                        spawnParticles(d.x, d.y, '#ef4444', 20, 280);
+                        spawnComicPopup(player.x, player.y - 35, 'ZAP!', '#ef4444');
+                    }
+                }
+            }
+
+            // Ativa Sentido Aranha quando há drone próximo
+            if (nearestThreatDist < 260) {
+                player.spiderSense = Math.min(1, player.spiderSense + dt * 5);
+            } else {
+                player.spiderSense = Math.max(0, player.spiderSense - dt * 4);
+            }
+
+            // --- COLETA DE ORBES DE ENERGIA ---
+            for (const orb of orbs) {
+                if (orb.collected) continue;
+                orb.pulse += dt * 5;
+                const dist = Math.hypot(player.x - orb.x, player.y - orb.y);
+                // Magnetismo leve quando em alta velocidade
+                const magnetRange = player.radius + orb.radius + (stats.flow > 50 ? 35 : 12);
+                if (dist < magnetRange) {
+                    orb.collected = true;
+                    stats.score += 25 * stats.combo;
+                    stats.flow = Math.min(100, stats.flow + 8);
+                    sound.playCollect(stats.combo);
+                    spawnParticles(orb.x, orb.y, '#22d3ee', 8, 160);
+                }
+            }
+
+            // --- PONTUAÇÃO CONTÍNUA E GERAÇÃO INFINITA ---
+            const prevDist = stats.distance;
+            stats.distance = Math.max(stats.distance, Math.floor((player.x - 180) / 18));
+            if (stats.distance > prevDist) {
+                stats.score += (stats.distance - prevDist) * stats.combo;
+            }
+
+            const currentSpeedKmh = Math.round((Math.hypot(player.vx, player.vy) / BASE_RUN_SPEED) * 65);
+            if (currentSpeedKmh > stats.maxSpeedKmh) {
+                stats.maxSpeedKmh = currentSpeedKmh;
+            }
+
+            // Som de vento proporcional à velocidade
+            const speedRatio = (player.vx - BASE_RUN_SPEED * 0.8) / (MAX_SPEED - BASE_RUN_SPEED * 0.8);
+            sound.updateWind(speedRatio, true);
+
+            // Rastro de movimento do personagem
+            player.runCycle += (player.vx * 0.032) * dt;
+            player.trail.push({ x: player.x, y: player.y, alpha: 0.7 });
+            if (player.trail.length > 14) {
+                player.trail.shift();
+            }
+            for (const t of player.trail) {
+                t.alpha -= dt * 2.2;
+            }
+
+            // Atualiza Partículas e Popups HQ
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.vy += 350 * dt;
+                p.life -= dt;
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+
+            for (let i = comicPopups.length - 1; i >= 0; i--) {
+                const cp = comicPopups[i];
+                cp.y += cp.vy * dt;
+                cp.life -= dt;
+                if (cp.life <= 0) comicPopups.splice(i, 1);
+            }
+
+            // Gera novos prédios e limpa os antigos fora da tela
+            while (buildings[buildings.length - 1].x < player.x + width * 1.8) {
+                spawnNextBuilding();
+            }
+            if (buildings.length > 14 && buildings[0].x + buildings[0].w < player.x - width) {
+                buildings.shift();
+            }
+            orbs = orbs.filter(o => !o.collected && o.x > player.x - width);
+            drones = drones.filter(d => !d.destroyed && d.x > player.x - width);
+
+            // --- CÂMERA DINÂMICA COM ZOOM OUT POR VELOCIDADE ---
+            const targetZoom = Math.max(0.68, Math.min(1.02, 1.02 - (player.vx - BASE_RUN_SPEED) / 2400));
+            camera.zoom += (targetZoom - camera.zoom) * 3.5 * dt;
+
+            const viewW = width / camera.zoom;
+            const viewH = height / camera.zoom;
+
+            const targetCamX = player.x - viewW * 0.26;
+            const targetCamY = Math.min(260, Math.max(-280, player.y - viewH * 0.52));
+
+            camera.x += (targetCamX - camera.x) * 8 * dt;
+            camera.y += (targetCamY - camera.y) * 5.5 * dt;
+
+            if (camera.shake > 0) {
+                camera.shake = Math.max(0, camera.shake - dt * 35);
+            }
+
+            // --- VERIFICA GAME OVER (QUEDA NO ABISMO DE MANHATTAN) ---
+            if (player.y > ABYSS_Y) {
+                triggerGameOver();
+            }
+
+            updateHUD();
+        }
+
+        function updateHUD() {
+            document.getElementById('hudScore').textContent = stats.score.toLocaleString('pt-BR');
+
+            const comboBadge = document.getElementById('comboBadge');
+            if (stats.combo > 1) {
+                comboBadge.classList.remove('hidden');
+                document.getElementById('hudCombo').textContent = `x${stats.combo}`;
+            } else {
+                comboBadge.classList.add('hidden');
+            }
+
+            const kmh = Math.round((Math.hypot(player.vx, player.vy) / BASE_RUN_SPEED) * 65);
+            document.getElementById('hudSpeed').textContent = `${kmh} km/h`;
+            document.getElementById('flowBar').style.width = `${stats.flow}%`;
+
+            // Atualiza barras de Web-Zip
+            const zipDots = document.getElementById('zipChargesContainer').children;
+            for (let i = 0; i < zipDots.length; i++) {
+                if (i < player.zipCharges) {
+                    zipDots[i].className = 'w-7 h-3 rounded-sm bg-rose-500 border border-black shadow-[0_0_8px_#f43f5e] transition-all';
+                } else {
+                    zipDots[i].className = 'w-7 h-3 rounded-sm bg-slate-800 border border-black transition-all';
+                }
+            }
+        }
+
+        // --- RENDERIZAÇÃO (ESTÉTICA COMIC BOOK & NOVA YORK) ---
+        function draw() {
+            const theme = THEMES[selectedTheme];
+            const suit = SUITS[selectedSuit];
+
+            // 1. Céu em Gradiente Vibrante
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
+            skyGrad.addColorStop(0, theme.skyTop);
+            skyGrad.addColorStop(0.55, theme.skyMid);
+            skyGrad.addColorStop(1, theme.skyBottom);
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, width, height);
+
+            // Sol / Lua Gigante Estilizada
+            ctx.save();
+            ctx.fillStyle = theme.sunColor;
+            ctx.globalAlpha = selectedTheme === 'sunset' ? 0.85 : 0.35;
+            ctx.beginPath();
+            ctx.arc(width * 0.74, height * 0.32, Math.min(width, height) * 0.16, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+
+            // 2. Paralaxe Camada 1: Horizonte Distante (Empire State / Arranha-céus)
+            ctx.fillStyle = theme.farBuilding;
+            const farScroll = camera.x * 0.08;
+            const farSpan = 28 * 140;
+            for (const b of bgBuildingsFar) {
+                let bx = ((b.x - farScroll) % farSpan + farSpan) % farSpan - 150;
+                const by = height - b.h;
+                ctx.fillRect(bx, by, b.w, b.h);
+                if (b.spire) {
+                    ctx.fillRect(bx + b.w * 0.42, by - 55, b.w * 0.16, 55);
+                    ctx.fillRect(bx + b.w * 0.48, by - 95, 4, 40);
+                }
+            }
+
+            // 3. Paralaxe Camada 2: Prédios Intermediários
+            ctx.fillStyle = theme.midBuilding;
+            const midScroll = camera.x * 0.22;
+            const midSpan = 22 * 190;
+            for (const b of bgBuildingsMid) {
+                let bx = ((b.x - midScroll) % midSpan + midSpan) % midSpan - 200;
+                const by = height - b.h;
+                ctx.fillRect(bx, by, b.w, b.h);
+                if (b.antenna) {
+                    ctx.fillRect(bx + b.w * 0.25, by - 35, 3, 35);
+                }
+            }
+
+            // --- INÍCIO DO ESPAÇO DA CÂMERA DO JOGO ---
+            ctx.save();
+            const shakeX = camera.shake > 0 ? (Math.random() - 0.5) * camera.shake : 0;
+            const shakeY = camera.shake > 0 ? (Math.random() - 0.5) * camera.shake : 0;
+            ctx.scale(camera.zoom, camera.zoom);
+            ctx.translate(-camera.x + shakeX, -camera.y + shakeY);
+
+            // 4. Prédios em Primeiro Plano (Telhados Jogáveis)
+            for (const b of buildings) {
+                // Corpo do prédio
+                ctx.fillStyle = theme.nearBuilding;
+                ctx.fillRect(b.x, b.y, b.w, b.h);
+
+                // Contorno estilo Quadrinhos
+                ctx.strokeStyle = '#000000';
+                ctx.lineWidth = 3;
+                ctx.strokeRect(b.x, b.y, b.w, b.h);
+
+                // Borda luminosa do telhado
+                ctx.fillStyle = theme.nearRoof;
+                ctx.fillRect(b.x, b.y, b.w, 8);
+
+                // Janelas Iluminadas
+                for (let r = 0; r < b.windows.length; r++) {
+                    for (let c = 0; c < b.windows[r].length; c++) {
+                        ctx.fillStyle = b.windows[r][c] ? theme.windowLit : theme.windowDim;
+                        ctx.globalAlpha = b.windows[r][c] ? 0.78 : 0.45;
+                        ctx.fillRect(b.x + 18 + c * 26, b.y + 24 + r * 34, 14, 20);
+                    }
+                }
+                ctx.globalAlpha = 1;
+
+                // Outdoor Neon / HQ no Telhado
+                if (b.billboard) {
+                    const bbX = b.x + 35;
+                    const bbY = b.y - 52;
+                    ctx.fillStyle = '#0f172a';
+                    ctx.fillRect(bbX, bbY, 110, 34);
+                    ctx.strokeStyle = b.billboard.color;
+                    ctx.lineWidth = 2.5;
+                    ctx.strokeRect(bbX, bbY, 110, 34);
+                    // Hastes
+                    ctx.fillStyle = '#334155';
+                    ctx.fillRect(bbX + 12, bbY + 34, 4, 18);
+                    ctx.fillRect(bbX + 94, bbY + 34, 4, 18);
+
+                    ctx.fillStyle = b.billboard.color;
+                    ctx.font = 'bold 14px Inter, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(b.billboard.text, bbX + 55, bbY + 22);
+                }
+
+                // Rampa de Impulso no final do prédio
+                if (b.ramp) {
+                    ctx.fillStyle = '#f59e0b';
+                    ctx.beginPath();
+                    ctx.moveTo(b.x + b.w - 60, b.y);
+                    ctx.lineTo(b.x + b.w, b.y - 22);
+                    ctx.lineTo(b.x + b.w, b.y);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.strokeStyle = '#000';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                }
+
+                // Obstáculos nos Telhados
+                for (const obs of b.obstacles) {
+                    if (obs.type === 'beam') {
+                        // Viga suspensa (passar por baixo com Slide)
+                        ctx.fillStyle = '#ef4444';
+                        ctx.fillRect(obs.x, obs.y, obs.w, obs.h);
+                        ctx.strokeStyle = '#000';
+                        ctx.lineWidth = 2.5;
+                        ctx.strokeRect(obs.x, obs.y, obs.w, obs.h);
+                        // Suportes laterais
+                        ctx.fillStyle = '#475569';
+                        ctx.fillRect(obs.x + 4, obs.y + obs.h, 5, b.y - (obs.y + obs.h));
+                        ctx.fillRect(obs.x + obs.w - 9, obs.y + obs.h, 5, b.y - (obs.y + obs.h));
+                    } else {
+                        // Unidade de Ar-Condicionado / Caixa D'água
+                        ctx.fillStyle = '#64748b';
+                        ctx.fillRect(obs.x, obs.y, obs.w, obs.h);
+                        ctx.strokeStyle = '#000';
+                        ctx.lineWidth = 2.5;
+                        ctx.strokeRect(obs.x, obs.y, obs.w, obs.h);
+                        // Grade do ventilador
+                        ctx.beginPath();
+                        ctx.arc(obs.x + obs.w * 0.5, obs.y + obs.h * 0.5, 11, 0, Math.PI * 2);
+                        ctx.stroke();
+                    }
+                }
+            }
+
+            // 5. Orbes de Energia Aranha
+            for (const orb of orbs) {
+                if (orb.collected) continue;
+                const glow = 1 + Math.sin(orb.pulse) * 0.2;
+                ctx.save();
+                ctx.translate(orb.x, orb.y);
+                ctx.fillStyle = 'rgba(34, 211, 238, 0.25)';
+                ctx.beginPath();
+                ctx.arc(0, 0, orb.radius * 1.7 * glow, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#22d3ee';
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(0, 0, orb.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // 6. Drones Patrulheiros
+            for (const d of drones) {
+                if (d.destroyed) continue;
+                ctx.save();
+                ctx.translate(d.x, d.y);
+
+                // Luz de alerta vermelha
+                ctx.fillStyle = 'rgba(239, 68, 68, 0.25)';
+                ctx.beginPath();
+                ctx.arc(0, 0, d.radius * 1.8, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Corpo metálico do Drone
+                ctx.fillStyle = '#1e293b';
+                ctx.strokeStyle = '#000000';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.ellipse(0, 0, 24, 13, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                // Olho laser vermelho
+                ctx.fillStyle = '#ef4444';
+                ctx.beginPath();
+                ctx.arc(-10, 0, 6, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Hélices superiores
+                ctx.strokeStyle = '#94a3b8';
+                ctx.lineWidth = 2;
+                const rotorW = Math.sin(d.phase * 6) * 20;
+                ctx.beginPath();
+                ctx.moveTo(-rotorW, -16);
+                ctx.lineTo(rotorW, -16);
+                ctx.stroke();
+
+                ctx.restore();
+            }
+
+            // 7. Linha de Teia (Web-Swinging)
+            if (player.swinging) {
+                ctx.save();
+                // Brilho externo da teia
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+                ctx.lineWidth = 6;
+                ctx.beginPath();
+                ctx.moveTo(player.x + 6, player.y - 6);
+                ctx.lineTo(player.anchorX, player.anchorY);
+                ctx.stroke();
+
+                // Fio principal da teia
+                ctx.strokeStyle = suit.web;
+                ctx.lineWidth = 2.8;
+                ctx.beginPath();
+                ctx.moveTo(player.x + 6, player.y - 6);
+                ctx.lineTo(player.anchorX, player.anchorY);
+                ctx.stroke();
+
+                // Ponto de ancoragem no topo
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(player.anchorX, player.anchorY, 5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // 8. Rastro de Velocidade do Herói
+            for (let i = 0; i < player.trail.length; i++) {
+                const t = player.trail[i];
+                if (t.alpha <= 0) continue;
+                ctx.fillStyle = suit.trail;
+                ctx.globalAlpha = t.alpha * 0.45;
+                ctx.beginPath();
+                ctx.arc(t.x, t.y, 12 * (i / player.trail.length), 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+
+            // 9. Desenho Procedural Dinâmico do Herói Aracnídeo
+            drawSpiderHero(suit);
+
+            // 10. Partículas e Onomatopeias de Quadrinhos
+            for (const p of particles) {
+                ctx.fillStyle = p.color;
+                ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+
+            for (const cp of comicPopups) {
+                ctx.save();
+                ctx.translate(cp.x, cp.y);
+                ctx.rotate(cp.angle);
+                ctx.globalAlpha = Math.min(1, cp.life * 2);
+                ctx.font = '26px Bangers, cursive';
+                ctx.textAlign = 'center';
+                ctx.lineWidth = 4;
+                ctx.strokeStyle = '#000000';
+                ctx.strokeText(cp.text, 0, 0);
+                ctx.fillStyle = cp.color;
+                ctx.fillText(cp.text, 0, 0);
+                ctx.restore();
+            }
+
+            ctx.restore(); // Fim da câmera do mundo
+
+            // 11. Linhas de Velocidade na Tela (Speed Lines quando muito rápido)
+            if (gameState === 'PLAYING' && player.vx > 820) {
+                const intensity = Math.min(1, (player.vx - 820) / 550);
+                ctx.save();
+                ctx.strokeStyle = `rgba(255, 255, 255, ${intensity * 0.28})`;
+                ctx.lineWidth = 2;
+                for (let i = 0; i < 14; i++) {
+                    const ly = ((i * 97 + performance.now() * 0.2) % height);
+                    const lx = width - ((performance.now() * 1.8 + i * 230) % (width + 300));
+                    ctx.beginPath();
+                    ctx.moveTo(lx, ly);
+                    ctx.lineTo(lx + 140 + intensity * 120, ly);
+                    ctx.stroke();
+                }
+                ctx.restore();
+            }
+        }
+
+        function drawSpiderHero(suit) {
+            ctx.save();
+            ctx.translate(player.x, player.y);
+
+            // Sentido Aranha (Ondas psíquicas na cabeça quando há perigo)
+            if (player.spiderSense > 0.05) {
+                ctx.save();
+                ctx.strokeStyle = '#fde047';
+                ctx.lineWidth = 2.5;
+                ctx.globalAlpha = player.spiderSense;
+                for (let side of [-1, 1]) {
+                    for (let w = 1; w <= 2; w++) {
+                        ctx.beginPath();
+                        ctx.arc(side * 12, -18, 8 * w, side === 1 ? -0.9 : Math.PI - 0.4, side === 1 ? 0.4 : Math.PI + 0.9);
+                        ctx.stroke();
+                    }
+                }
+                ctx.restore();
+            }
+
+            // Calcula rotação corporal conforme estado (balanço, mortal, deslize, corrida)
+            let bodyAngle = 0;
+            if (player.isFlipping) {
+                bodyAngle = player.flipAngle;
+            } else if (player.swinging) {
+                const dx = player.anchorX - player.x;
+                const dy = player.anchorY - player.y;
+                bodyAngle = Math.atan2(dy, dx) + Math.PI * 0.38;
+            } else if (player.sliding) {
+                bodyAngle = -Math.PI * 0.42;
+                ctx.translate(0, 8);
+            } else if (player.wallRunning) {
+                bodyAngle = -Math.PI * 0.35;
+            } else if (!player.grounded) {
+                bodyAngle = Math.max(-0.45, Math.min(0.55, player.vy * 0.0007));
+            } else {
+                // Inclinação aerodinâmica correndo
+                bodyAngle = 0.24 + Math.sin(player.runCycle * 2) * 0.05;
+            }
+
+            ctx.rotate(bodyAngle);
+
+            // Pernas articuladas procedurais
+            const legSwing = player.grounded ? Math.sin(player.runCycle) * 14 : (player.swinging ? 10 : -8);
+            ctx.strokeStyle = suit.secondary;
+            ctx.lineWidth = 6.5;
+            ctx.lineCap = 'round';
+
+            // Perna Traseira
+            ctx.beginPath();
+            ctx.moveTo(-2, 4);
+            ctx.lineTo(-8 - legSwing * 0.6, 12);
+            ctx.lineTo(-14 - legSwing, 20);
+            ctx.stroke();
+
+            // Perna Dianteira
+            ctx.beginPath();
+            ctx.moveTo(2, 4);
+            ctx.lineTo(8 + legSwing * 0.7, 11);
+            ctx.lineTo(12 + legSwing, 19);
+            ctx.stroke();
+
+            // Tronco Estilizado
+            ctx.fillStyle = suit.primary;
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.ellipse(0, -2, 8.5, 12, 0.15, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // Braço estendido (atirando teia ou equilibrando corrida)
+            ctx.strokeStyle = suit.primary;
+            ctx.lineWidth = 5.5;
+            ctx.beginPath();
+            ctx.moveTo(2, -7);
+            if (player.swinging || player.zippingTimer > 0) {
+                ctx.lineTo(16, -20);
+            } else {
+                ctx.lineTo(10 - legSwing * 0.5, 2);
+            }
+            ctx.stroke();
+
+            // Cabeça / Máscara do Aranha
+            ctx.fillStyle = suit.primary;
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(5, -16, 9, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // Lentes Expressivas da Máscara
+            ctx.fillStyle = suit.eyes;
+            ctx.strokeStyle = suit.eyeBorder;
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.ellipse(9, -16.5, 4.2, 2.4, -0.25, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        // --- GERENCIAMENTO DE ESTADOS E UI ---
+        function startGame() {
+            sound.init();
+            document.getElementById('startScreen').classList.add('hidden');
+            document.getElementById('gameOverScreen').classList.add('hidden');
+            document.getElementById('pauseScreen').classList.add('hidden');
+            document.getElementById('hud').classList.remove('hidden');
+
+            resetGame();
+            gameState = 'PLAYING';
+        }
+
+        function pauseGame() {
+            if (gameState !== 'PLAYING') return;
+            gameState = 'PAUSED';
+            sound.updateWind(0, false);
+            document.getElementById('pauseScreen').classList.remove('hidden');
+        }
+
+        function resumeGame() {
+            if (gameState !== 'PAUSED') return;
+            gameState = 'PLAYING';
+            lastTime = performance.now();
+            document.getElementById('pauseScreen').classList.add('hidden');
+        }
+
+        function triggerGameOver() {
+            gameState = 'GAMEOVER';
+            sound.updateWind(0, false);
+            sound.playHurt();
+
+            const isNewRecord = stats.score > highScore;
+            if (isNewRecord) {
+                highScore = stats.score;
+                localStorage.setItem('spiderPulseHighScore', highScore.toString());
+                document.getElementById('menuHighScore').textContent = `Recorde: ${highScore.toLocaleString('pt-BR')}`;
+            }
+
+            document.getElementById('newRecordBadge').classList.toggle('hidden', !isNewRecord);
+            document.getElementById('statScore').textContent = stats.score.toLocaleString('pt-BR');
+            document.getElementById('statBest').textContent = highScore.toLocaleString('pt-BR');
+            document.getElementById('statDist').textContent = `${stats.distance.toLocaleString('pt-BR')} m`;
+            document.getElementById('statMaxSpeed').textContent = `${stats.maxSpeedKmh} km/h`;
+
+            document.getElementById('hud').classList.add('hidden');
+            document.getElementById('gameOverScreen').classList.remove('hidden');
+        }
+
+        // Eventos dos Botões de Interface
+        document.getElementById('btnStart').addEventListener('click', startGame);
+        document.getElementById('btnPlayAgain').addEventListener('click', startGame);
+        document.getElementById('btnResume').addEventListener('click', resumeGame);
+        document.getElementById('btnRestartFromPause').addEventListener('click', startGame);
+        document.getElementById('btnPause').addEventListener('click', pauseGame);
+
+        const returnToMenu = () => {
+            gameState = 'START';
+            sound.updateWind(0, false);
+            document.getElementById('pauseScreen').classList.add('hidden');
+            document.getElementById('gameOverScreen').classList.add('hidden');
+            document.getElementById('hud').classList.add('hidden');
+            document.getElementById('startScreen').classList.remove('hidden');
+        };
+        document.getElementById('btnMenuFromPause').addEventListener('click', returnToMenu);
+        document.getElementById('btnBackMenu').addEventListener('click', returnToMenu);
+
+        // Botão de Áudio
+        document.getElementById('btnAudio').addEventListener('click', () => {
+            sound.init();
+            sound.muted = !sound.muted;
+            document.getElementById('iconAudioOn').classList.toggle('hidden', sound.muted);
+            document.getElementById('iconAudioOff').classList.toggle('hidden', !sound.muted);
+            if (sound.muted) sound.updateWind(0, false);
+        });
+
+        // Seleção de Trajes
+        document.querySelectorAll('.suit-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.suit-btn').forEach(b => {
+                    b.classList.remove('bg-slate-700', 'border-rose-500');
+                    b.classList.add('bg-slate-900/70', 'border-transparent');
+                });
+                btn.classList.remove('bg-slate-900/70', 'border-transparent');
+                btn.classList.add('bg-slate-700', 'border-rose-500');
+                selectedSuit = btn.dataset.suit;
+            });
+        });
+
+        // Seleção de Atmosfera
+        document.querySelectorAll('.theme-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.theme-btn').forEach(b => {
+                    b.classList.remove('bg-slate-700', 'border-amber-400');
+                    b.classList.add('bg-slate-900/70', 'border-transparent');
+                });
+                btn.classList.remove('bg-slate-900/70', 'border-transparent');
+                btn.classList.add('bg-slate-700', 'border-amber-400');
+                selectedTheme = btn.dataset.theme;
+                draw(); // Atualiza visualização de fundo imediatamente
+            });
+        });
+
+        // --- LOOP PRINCIPAL ---
+        let lastTime = 0;
+        function gameLoop(timestamp) {
+            if (!lastTime) lastTime = timestamp;
+            const dt = (timestamp - lastTime) / 1000;
+            lastTime = timestamp;
+
+            if (gameState === 'PLAYING') {
+                update(dt);
+            } else if (gameState === 'START') {
+                // Animação sutil do cenário na tela inicial
+                camera.x += 65 * Math.min(dt, 0.05);
+            }
+
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        window.onload = function () {
+            initBackgroundCity();
+            resetGame();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>
