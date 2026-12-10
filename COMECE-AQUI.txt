@@ -1,0 +1,20 @@
+RITMO - PERSONAL E ALUNOS
+App de treinos de Lucas Guarilha. Pacote do projeto exibido na prévia local.
+
+1. Extraia este ZIP em uma pasta nova.
+2. Abra o terminal dentro de Ritmo-Personal (onde fica package.json).
+3. Com Node.js 22 ou mais recente instalado, execute:
+   npm install
+   npm run dev
+4. Abra o endereço mostrado no terminal.
+
+Personal: personal@ritmo.app
+Aluno: ian@ritmo.app
+Senha de demonstração: treino123
+
+src e public: código e recursos do app.
+dist: versão de produção compilada.
+README.md: documentação completa.
+
+Os registros e fotos inseridos no navegador não fazem parte do ZIP.
+Este pacote não publica o aplicativo em nenhum serviço.
