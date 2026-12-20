@@ -31,18 +31,6 @@ npm run preview
 
 O service worker é gerado no build, não no servidor de desenvolvimento. Para instalar no celular, hospede `dist/` em HTTPS com fallback das rotas para `index.html`. `localhost` também é um contexto seguro para testes locais. Após carregar a versão de produção uma vez e aguardar a ativação do service worker, as telas e registros locais funcionam offline. A instalação depende do navegador: use o botão oferecido pelo app quando `beforeinstallprompt` estiver disponível ou a opção “Adicionar à Tela de Início” do navegador. Um aviso permite atualizar o app quando uma nova versão está disponível. Salve os check-ins com fotos antes de atualizar; os rascunhos de treino persistem no dispositivo.
 
-## Contas demonstrativas
-
-Senha de todas as contas: **treino123**.
-
-| Perfil                  | E-mail             |
-| ----------------------- | ------------------ |
-| Personal / Lucas Guarilha | personal@ritmo.app |
-| Aluno / Ian Miziara     | ian@ritmo.app      |
-| Aluna / Marina Santos   | marina@ritmo.app   |
-| Aluno / Pedro Alves     | pedro@ritmo.app    |
-
-Alunos criados pelo personal usam a mesma senha de demonstração. O seed é gerado apenas no primeiro acesso, com datas relativas ao dia da inicialização: 22 exercícios, três planos ABC e 54 registros históricos.
 
 ## Fluxos
 
