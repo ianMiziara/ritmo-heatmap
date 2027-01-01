@@ -113,6 +113,12 @@ describe("última carga", () => {
     expect(next(30)).toBe(35);
     expect(next(42.5)).toBe(42.5);
     expect(next(42.5, false)).toBe(35);
+    expect(
+      sessionTarget(planned, "p1", last, 2, [{ load: 42.5 }], [true]).load,
+    ).toBe(42.5);
+    expect(
+      sessionTarget(planned, "p1", last, 0, [{ load: 42.5 }], [true]).load,
+    ).toBe(30);
   });
   it("repete a última carga no mesmo plano e respeita a do personal em um novo", () => {
     const last = { date: "", planId: "p1", sets: [{ load: 30, reps: 9 }] };

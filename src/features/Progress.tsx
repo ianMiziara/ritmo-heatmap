@@ -174,6 +174,8 @@ export function Progress() {
                     onChange={(e) => {
                       const file = e.target.files?.[0];
                       if (file) setFiles((v) => ({ ...v, [key]: file }));
+                      // Permite escolher o mesmo arquivo de novo em outro mês.
+                      e.target.value = "";
                     }}
                   />
                 </label>
@@ -242,7 +244,9 @@ export function Progress() {
               </div>
             </section>
           )}
-          <h2>Todos os check-ins</h2>
+          <div className="section-title">
+            <h2>Todos os check-ins</h2>
+          </div>
           {checkins.map((c: ProgressCheckin) => (
             <section key={c.id} className="card">
               <div className="section-title">

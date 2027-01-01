@@ -125,7 +125,7 @@ export function setTarget(
   };
 }
 
-/** Se a carga mudou na série anterior de hoje, a próxima série a acompanha. */
+/** Se a carga mudou hoje, as séries seguintes acompanham a última feita. */
 export function sessionTarget(
   planned: PlannedExercise,
   planId: string,
@@ -135,9 +135,11 @@ export function sessionTarget(
   done: boolean[] = [],
 ) {
   const target = setTarget(planned, planId, last, index);
-  const load = done[index - 1] ? today[index - 1]?.load : undefined;
+  const latest = done.lastIndexOf(true, index - 1);
+  if (index === 0 || latest < 0) return target;
+  const load = today[latest]?.load;
   const changed =
     load !== undefined &&
-    load !== setTarget(planned, planId, last, index - 1).load;
+    load !== setTarget(planned, planId, last, latest).load;
   return changed ? { ...target, load } : target;
 }
