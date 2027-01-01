@@ -93,24 +93,19 @@ function EditorForm({ studentId, name }: { studentId: string; name: string }) {
   return (
     <>
       <Heading
-        eyebrow={`PROGRAMA DE ${name.toUpperCase()}`}
-        title="Monte o próximo passo."
-        description="Organize os dias. Ajuste os detalhes. Faça o treino ser dele."
+        title={`Treino de ${name}`}
+        description="O aluno só vê as mudanças depois que você salvar."
         action={
           <Link className="button" to={`/personal/alunos/${studentId}`}>
             Voltar
           </Link>
         }
       />
-      <div
-        className={`draft-status ${draft.error ? "error" : ""}`}
-        role="status"
-      >
-        {draft.error ||
-          (draft.saved
-            ? "Rascunho salvo neste dispositivo. O aluno só verá as alterações após salvar o treino."
-            : "Suas alterações serão salvas como rascunho automaticamente.")}
-      </div>
+      {draft.error && (
+        <div className="draft-status error" role="status">
+          {draft.error}
+        </div>
+      )}
       <form
         onSubmit={async (e) => {
           e.preventDefault();
@@ -158,10 +153,7 @@ function EditorForm({ studentId, name }: { studentId: string; name: string }) {
             </div>
           )}
           <section className="card">
-            <div className="step-title">
-              <span>01</span>
-              <h2>O programa</h2>
-            </div>
+            <h2>Programa</h2>
             <div className="form-grid">
               <Field label="Nome do treino">
                 <input
@@ -251,10 +243,7 @@ function EditorForm({ studentId, name }: { studentId: string; name: string }) {
             ))}
           </div>
           <section className="card">
-            <div className="step-title">
-              <span>02</span>
-              <h2>Grupos musculares</h2>
-            </div>
+            <h2>Grupos musculares</h2>
             <div className="chips">
               {muscleGroups.map((g) => (
                 <button
@@ -276,10 +265,7 @@ function EditorForm({ studentId, name }: { studentId: string; name: string }) {
             </div>
           </section>
           <section className="card">
-            <div className="step-title">
-              <span>03</span>
-              <h2>Exercícios do dia {day.label}</h2>
-            </div>
+            <h2>Exercícios do dia {day.label}</h2>
             <p>Arraste para reordenar ou use as setas.</p>
             {day.exercises.map((ex, index) => (
               <div
@@ -438,10 +424,7 @@ function EditorForm({ studentId, name }: { studentId: string; name: string }) {
             <Link to="/personal/biblioteca">Criar exercício na biblioteca</Link>
           </section>
           <section className="card">
-            <div className="step-title">
-              <span>04</span>
-              <h2>Cardio</h2>
-            </div>
+            <h2>Cardio</h2>
             <label className="check-field">
               <input
                 type="checkbox"
@@ -505,7 +488,11 @@ function EditorForm({ studentId, name }: { studentId: string; name: string }) {
             )}
           </section>
           <div className="save-bar">
-            <span>As alterações serão aplicadas ao salvar.</span>
+            <span>
+              {draft.saved
+                ? "Rascunho salvo neste aparelho."
+                : "Nenhuma mudança ainda."}
+            </span>
             <button className="primary" disabled={busy}>
               <Save size={18} />
               {busy ? "Salvando…" : "Salvar treino"}

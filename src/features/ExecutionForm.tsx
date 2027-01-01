@@ -1,20 +1,29 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Check } from "lucide-react";
+import { ArrowLeft, Check } from "lucide-react";
 import { format } from "date-fns";
 import { useApp } from "../app/context";
 import { useDraft } from "../app/useDraft";
-import { Heading, Field } from "../components/ui";
+import { Field } from "../components/ui";
 import { RestTimer } from "../components/RestTimer";
+import { prepareRestSignal } from "../components/restSignal";
 import { repositories as repo } from "../data/local";
-import type { ExerciseLog, WorkoutDay, WorkoutPlan } from "../domain/models";
+import type {
+  ExerciseLog,
+  PlannedExercise,
+  WorkoutDay,
+  WorkoutPlan,
+} from "../domain/models";
 import { executionStatus } from "../domain/metrics";
+import { lastPerformance, sessionTarget } from "../domain/rhythm";
 import { validateExecution } from "../domain/validation";
 import { ExecutionExercise, type ExerciseDecision } from "./ExecutionExercise";
 export interface ExecutionDraft {
   id: string;
   entries: Record<string, ExerciseLog>;
   decisions: Record<string, ExerciseDecision>;
+  /** Ausente em rascunhos criados antes da marcação por série. */
+  setsDone?: Record<string, boolean[]>;
   cardio: boolean;
   minutes: number;
   effort: 1 | 2 | 3 | 4 | 5;
@@ -53,7 +62,92 @@ export function ExecutionForm({
     draft.setValue((v) => ({ ...v, ...update }));
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
+  const [opened, setOpened] = useState<string | null>(null);
+  const openId =
+    opened ?? day.exercises.find((e) => !value.decisions[e.id])?.id ?? "";
   const progress = day.exercises.filter((e) => value.decisions[e.id]).length;
+  const history = useMemo(
+    () =>
+      new Map(
+        day.exercises.map((p) => [
+          p.id,
+          lastPerformance(p.exerciseId, user!.id, data.plans, data.logs),
+        ]),
+      ),
+    [day, user, data.plans, data.logs],
+  );
+  const decide = (id: string, decision?: ExerciseDecision) => {
+    draft.setValue((v) => {
+      const decisions = { ...v.decisions };
+      const setsDone = { ...v.setsDone };
+      if (decision) decisions[id] = decision;
+      else {
+        delete decisions[id];
+        delete setsDone[id];
+      }
+      return { ...v, decisions, setsDone };
+    });
+    setOpened(decision ? null : id);
+  };
+  const targetFor = (p: PlannedExercise, index: number) =>
+    sessionTarget(
+      p,
+      plan.id,
+      history.get(p.id),
+      index,
+      value.entries[p.id]?.sets,
+      value.setsDone?.[p.id],
+    );
+  const toggleSet = (p: PlannedExercise, index: number) => {
+    const before = value.setsDone?.[p.id] ?? [];
+    const marks = Array.from({ length: p.sets }, (_, i) =>
+      i === index ? !before[i] : !!before[i],
+    );
+    const ticked = marks[index];
+    const finished = marks.every(Boolean);
+    const last =
+      finished && day.exercises[day.exercises.length - 1].id === p.id;
+    if (ticked) prepareRestSignal();
+    draft.setValue((v) => {
+      const entry = v.entries[p.id] ?? {
+        plannedExerciseId: p.id,
+        skipped: false,
+      };
+      const sets = Array.from(
+        { length: p.sets },
+        (_, i) => entry.sets?.[i] ?? {},
+      );
+      const target = targetFor(p, index);
+      if (
+        !ticked &&
+        sets[index].load === target.load &&
+        sets[index].reps === target.reps
+      )
+        sets[index] = {};
+      if (ticked) {
+        sets[index] = {
+          load: sets[index].load ?? target.load,
+          reps: sets[index].reps ?? target.reps,
+        };
+      }
+      const decisions = { ...v.decisions };
+      if (finished) decisions[p.id] = "done";
+      else delete decisions[p.id];
+      const rest = p.restSeconds ?? 60;
+      return {
+        ...v,
+        entries: { ...v.entries, [p.id]: { ...entry, sets } },
+        decisions,
+        setsDone: { ...v.setsDone, [p.id]: marks },
+        restUntil: !ticked
+          ? v.restUntil
+          : last || !rest
+            ? 0
+            : Date.now() + rest * 1000,
+      };
+    });
+    setOpened(finished ? null : p.id);
+  };
   const update = (id: string, entry: Partial<ExerciseLog>) =>
     draft.setValue((v) => ({
       ...v,
@@ -69,27 +163,36 @@ export function ExecutionForm({
   const alreadySaved = data.logs.some((log) => log.id === value.id);
   return (
     <>
-      <Heading
-        eyebrow="UM EXERCÍCIO DE CADA VEZ"
-        title={`Treino ${day.label}`}
-        description={day.muscleGroups.join(" · ")}
-        action={
-          <Link className="button" to="/aluno">
-            Pausar e voltar
-          </Link>
-        }
-      />
-      <div
-        className={`draft-status ${draft.error ? "error" : ""}`}
-        role="status"
-      >
-        {draft.error ||
-          (alreadySaved
-            ? "Esta sessão já foi concluída. Abra um novo treino pela tela Hoje."
-            : draft.saved
-              ? "Progresso salvo neste dispositivo. Você pode sair e retomar depois."
-              : "Seu progresso será salvo a cada alteração.")}
-      </div>
+      <header className="workout-bar">
+        <Link
+          className="button icon-button"
+          to="/aluno"
+          aria-label="Pausar e voltar"
+        >
+          <ArrowLeft size={22} />
+        </Link>
+        <h1>
+          Treino {day.label}
+          <small>{day.muscleGroups.join(", ")}</small>
+        </h1>
+        <b>
+          {progress}/{day.exercises.length}
+        </b>
+        <progress
+          aria-label="Exercícios registrados"
+          max={day.exercises.length || 1}
+          value={progress}
+        />
+      </header>
+      {(draft.error || alreadySaved) && (
+        <div
+          className={`draft-status ${draft.error ? "error" : ""}`}
+          role="status"
+        >
+          {draft.error ||
+            "Esta sessão já foi concluída. Abra um novo treino pela tela Hoje."}
+        </div>
+      )}
       {alreadySaved ? (
         <button
           onClick={() => {
@@ -101,21 +204,14 @@ export function ExecutionForm({
         </button>
       ) : (
         <>
-          <div className="progress-label">
-            <span>
-              {progress} de {day.exercises.length} registrados
-            </span>
-            <b>
-              {Math.round((progress / Math.max(day.exercises.length, 1)) * 100)}
-              %
-            </b>
-          </div>
-          <progress
-            aria-label="Exercícios registrados"
-            max={day.exercises.length || 1}
-            value={progress}
-          />
           <form
+            onKeyDown={(e) => {
+              // "Ir" no teclado do celular fecha o teclado, não conclui o treino.
+              if (e.key === "Enter" && e.target instanceof HTMLInputElement) {
+                e.preventDefault();
+                e.target.blur();
+              }
+            }}
             onSubmit={async (e) => {
               e.preventDefault();
               if (submitting.current) return;
@@ -154,42 +250,41 @@ export function ExecutionForm({
                     effort: value.effort,
                     studentNote: value.note,
                   }),
-                "Treino registrado. Boa! Cada passo conta.",
+                `Treino ${day.label} registrado.`,
               );
               if (ok) {
                 draft.clear();
-                navigate("/aluno/historico");
+                navigate("/aluno");
               }
               submitting.current = false;
               setBusy(false);
             }}
           >
             <fieldset disabled={busy} className="execution-fieldset">
-              {day.exercises.map((p) => (
-                <ExecutionExercise
-                  key={p.id}
-                  planned={p}
-                  exercise={data.exercises.find((e) => e.id === p.exerciseId)}
-                  entry={value.entries[p.id]}
-                  decision={value.decisions[p.id]}
-                  onUpdate={(entry) => update(p.id, entry)}
-                  onDecide={(decision) =>
-                    draft.setValue((v) => {
-                      const decisions = { ...v.decisions };
-                      if (decision) decisions[p.id] = decision;
-                      else delete decisions[p.id];
-                      return { ...v, decisions };
-                    })
-                  }
-                  onRest={() =>
-                    patch({
-                      restUntil: Date.now() + (p.restSeconds ?? 60) * 1000,
-                    })
-                  }
-                />
-              ))}
-              <section className="card">
-                <h2>Reta final</h2>
+              <div className="exercise-list">
+                {day.exercises.map((p, index) => (
+                  <ExecutionExercise
+                    key={p.id}
+                    position={index + 1}
+                    planned={p}
+                    exercise={data.exercises.find((e) => e.id === p.exerciseId)}
+                    entry={value.entries[p.id]}
+                    decision={value.decisions[p.id]}
+                    setsDone={value.setsDone?.[p.id] ?? []}
+                    targets={Array.from({ length: p.sets }, (_, i) =>
+                      targetFor(p, i),
+                    )}
+                    last={history.get(p.id)}
+                    open={openId === p.id}
+                    onToggle={() => setOpened(openId === p.id ? "" : p.id)}
+                    onUpdate={(entry) => update(p.id, entry)}
+                    onDecide={(decision) => decide(p.id, decision)}
+                    onToggleSet={(i) => toggleSet(p, i)}
+                  />
+                ))}
+              </div>
+              <section className="card finish">
+                <h2>Para terminar</h2>
                 {day.cardio && (
                   <>
                     <label className="check-field">
@@ -218,22 +313,23 @@ export function ExecutionForm({
                     )}
                   </>
                 )}
-                <Field label="Como foi o esforço? (1 leve a 5 intenso)">
-                  <select
-                    value={value.effort}
-                    onChange={(e) =>
-                      patch({
-                        effort: Number(
-                          e.target.value,
-                        ) as ExecutionDraft["effort"],
-                      })
-                    }
-                  >
-                    {[1, 2, 3, 4, 5].map((n) => (
-                      <option key={n}>{n}</option>
+                <fieldset className="effort">
+                  <legend>Como foi o esforço?</legend>
+                  <div>
+                    {([1, 2, 3, 4, 5] as const).map((n) => (
+                      <label key={n}>
+                        <input
+                          type="radio"
+                          name="effort"
+                          checked={value.effort === n}
+                          onChange={() => patch({ effort: n })}
+                        />
+                        <span>{n}</span>
+                      </label>
                     ))}
-                  </select>
-                </Field>
+                  </div>
+                  <small>1 é leve, 5 é muito intenso.</small>
+                </fieldset>
                 <Field label="Como você se sentiu? (opcional)">
                   <textarea
                     value={value.note}
@@ -242,10 +338,12 @@ export function ExecutionForm({
                   />
                 </Field>
                 {(Object.values(value.decisions).includes("skipped") ||
-                  (day.cardio?.required && !value.cardio)) && (
+                  (progress === day.exercises.length &&
+                    day.cardio?.required &&
+                    !value.cardio)) && (
                   <p className="completion-note">
-                    O treino será registrado como parcial por conter exercício
-                    pulado ou cardio obrigatório não realizado.
+                    Este treino entra como parcial, porque tem exercício pulado
+                    ou cardio obrigatório sem marcar.
                   </p>
                 )}
                 <button
@@ -260,8 +358,11 @@ export function ExecutionForm({
                   <Check size={20} />
                 </button>
                 {progress < day.exercises.length && (
-                  <p>
-                    Marque cada exercício como feito ou pulei para concluir.
+                  <p className="hint">
+                    {day.exercises.length - progress === 1
+                      ? "Falta 1 exercício para concluir."
+                      : `Faltam ${day.exercises.length - progress} exercícios para concluir.`}{" "}
+                    O que você já marcou fica salvo se sair.
                   </p>
                 )}
               </section>

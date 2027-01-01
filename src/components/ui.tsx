@@ -2,22 +2,39 @@ import type { ReactNode } from "react";
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
 export const dateLabel = (date: string) =>
-  format(parseISO(date), "dd MMM, yyyy", { locale: ptBR });
+  format(parseISO(date), "d 'de' MMM 'de' yyyy", { locale: ptBR });
+export const shortDate = (date: string) =>
+  format(parseISO(date), "EEE, d 'de' MMM", { locale: ptBR });
+export const monthLabel = (month: string) =>
+  format(parseISO(`${month}-01`), "MMMM 'de' yyyy", { locale: ptBR });
+export const initials = (name = "") =>
+  name
+    .split(" ")
+    .map((part) => part[0])
+    .slice(0, 2)
+    .join("");
+export const plural = (count: number, one: string, many: string) =>
+  `${count} ${count === 1 ? one : many}`;
+export const statusLabel = (status: string) =>
+  (
+    ({
+      concluido: "Concluído",
+      parcial: "Parcial",
+      nao_realizado: "Não realizado",
+    }) as Record<string, string>
+  )[status] ?? status;
 export function Heading({
-  eyebrow,
   title,
   description,
   action,
 }: {
-  eyebrow?: string;
   title: string;
-  description?: string;
+  description?: ReactNode;
   action?: ReactNode;
 }) {
   return (
     <header className="page-heading">
       <div>
-        <div className="eyebrow">{eyebrow ?? "SEU MOVIMENTO CONTA"}</div>
         <h1>{title}</h1>
         {description && <p>{description}</p>}
       </div>
@@ -25,12 +42,20 @@ export function Heading({
     </header>
   );
 }
-export function Empty({ children }: { children: ReactNode }) {
+export function Empty({
+  title,
+  children,
+  action,
+}: {
+  title?: string;
+  children: ReactNode;
+  action?: ReactNode;
+}) {
   return (
     <div className="empty">
-      <span>↗</span>
-      <h3>Um novo começo</h3>
+      {title && <h3>{title}</h3>}
       <p>{children}</p>
+      {action}
     </div>
   );
 }
@@ -52,17 +77,7 @@ export function Stat({
   );
 }
 export function Badge({ status }: { status: string }) {
-  return (
-    <span className={`badge ${status}`}>
-      {(
-        {
-          concluido: "Concluído",
-          parcial: "Parcial",
-          nao_realizado: "Não realizado",
-        } as Record<string, string>
-      )[status] ?? status}
-    </span>
-  );
+  return <span className={`badge ${status}`}>{statusLabel(status)}</span>;
 }
 export function Field({
   label,

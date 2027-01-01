@@ -34,10 +34,12 @@ function Reports() {
   );
 }
 import { Progress } from "./features/Progress";
+import "@fontsource-variable/archivo/wdth.css";
 import "./styles.css";
+import { preferences } from "./data/local";
 function Guard({ role }: { role: "personal" | "aluno" }) {
   const { user, loading } = useApp();
-  if (loading) return <div className="skeleton">Preparando seu espaço…</div>;
+  if (loading) return <div className="skeleton">Carregando…</div>;
   if (!user) return <Navigate to="/login" replace />;
   return user.role === role ? (
     <Outlet />
@@ -82,6 +84,7 @@ function App() {
     </BrowserRouter>
   );
 }
+document.documentElement.dataset.theme = preferences.theme();
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <App />

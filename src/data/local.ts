@@ -218,6 +218,11 @@ export const repositories = {
   photos,
 };
 export const preferences = {
-  theme: () => localStorage.getItem("ritmo.theme") ?? "light",
+  /** Sem escolha salva, acompanha o tema do aparelho. */
+  theme: () =>
+    localStorage.getItem("ritmo.theme") ??
+    (window.matchMedia("(prefers-color-scheme: dark)").matches
+      ? "dark"
+      : "light"),
   setTheme: (v: string) => localStorage.setItem("ritmo.theme", v),
 };

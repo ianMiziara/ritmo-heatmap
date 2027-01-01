@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Target, Save } from "lucide-react";
+import { Save } from "lucide-react";
 import { useApp } from "../app/context";
 import { Field } from "../components/ui";
 import { repositories as repo } from "../data/local";
@@ -13,12 +13,11 @@ export function StudentSettings({ student }: { student: User }) {
   return (
     <section className="card">
       <div className="section-title">
-        <h2>Metas e acompanhamento</h2>
-        <Target size={23} />
+        <h2>Metas e alerta</h2>
       </div>
       <p>
-        Ajuste a frequência ao programa deste aluno. A meta será usada na tela
-        Hoje e nos relatórios.
+        A meta aparece na tela do aluno e nos relatórios. O alerta coloca o
+        aluno em “Precisam de atenção”.
       </p>
       <form
         onSubmit={async (e) => {

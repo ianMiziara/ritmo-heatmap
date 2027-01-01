@@ -7,11 +7,13 @@ import { drafts } from "../data/drafts";
 import { weeklyGoal } from "../domain/validation";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Check, Clock, Dumbbell, Flame } from "lucide-react";
-import { format, startOfWeek, addDays } from "date-fns";
+import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { useApp } from "../app/context";
-import { Heading, Empty, Stat } from "../components/ui";
+import { Heading, Empty, plural, shortDate } from "../components/ui";
+import { Heatmap } from "../components/Heatmap";
+import { goalStreak } from "../domain/rhythm";
+import type { WorkoutLog } from "../domain/models";
 import { nextDay, weekCount } from "../domain/metrics";
 export function Today() {
   const { user, data } = useApp();
@@ -22,8 +24,8 @@ export function Today() {
     return (
       <>
         <Heading title={`Olá, ${user!.name.split(" ")[0]}!`} />
-        <Empty>
-          Seu personal ainda está preparando o treino. Volte em breve.
+        <Empty title="Seu treino ainda não chegou">
+          Ele aparece aqui assim que seu personal publicar.
         </Empty>
       </>
     );
@@ -40,106 +42,116 @@ export function Today() {
       return false;
     }
   });
+  const date = format(new Date(), "EEEE, d 'de' MMMM", { locale: ptBR });
+  const today = format(new Date(), "yyyy-MM-dd");
+  const trainedToday = logs.find(
+    (l) => l.date === today && l.status !== "nao_realizado",
+  );
+  const streak = goalStreak(logs, goal);
+  const comment = logs.find((l) => l.trainerComment);
+  const label = (log: WorkoutLog) =>
+    data.plans
+      .find((p) => p.id === log.planId)
+      ?.days.find((d) => d.id === log.dayId)?.label ?? "";
   return (
     <>
       <Heading
-        eyebrow={format(new Date(), "EEEE, dd 'de' MMMM", {
-          locale: ptBR,
-        }).toUpperCase()}
         title={`Bora, ${user!.name.split(" ")[0]}?`}
-        description="Mais um treino. Mais perto da sua melhor versão."
+        description={date[0].toUpperCase() + date.slice(1)}
       />
       {pending.map((d) => (
         <div className="resume-banner" key={d.id}>
           <div>
             <b>Treino {d.label} em andamento</b>
-            <p>Continue de onde parou. Suas séries estão salvas.</p>
+            <p>Suas séries estão salvas.</p>
           </div>
-          <Link className="primary" to={`/aluno/treino/${d.id}`}>
+          <Link className="button" to={`/aluno/treino/${d.id}`}>
             Retomar treino
           </Link>
         </div>
       ))}
-      <section className="hero">
-        <div>
-          <span className="pill">SEU PRÓXIMO TREINO</span>
-          <h2>
-            Treino {day.label}
-            <span>{day.muscleGroups.join(" + ")}</span>
-          </h2>
-          <div className="row hero-meta">
-            <span>
-              <Dumbbell size={17} />
-              {day.exercises.length} exercícios
-            </span>
-            <span>
-              <Clock size={17} />
-              {day.cardio?.minutes ?? 0} min de cardio
-            </span>
+      <div className="today">
+        <section className="hero">
+          <p className="hero-lead">
+            {chosen
+              ? "Treino escolhido"
+              : trainedToday
+                ? `Treino ${label(trainedToday)} feito hoje. O próximo é`
+                : "Treino de hoje"}
+          </p>
+          <div className="hero-title">
+            <strong>{day.label}</strong>
+            <h2>{day.muscleGroups.join(", ") || "Treino personalizado"}</h2>
           </div>
-          <Link className="primary" to={`/aluno/treino/${day.id}`}>
-            Começar treino
+          <ul>
+            {day.exercises.map((e) => (
+              <li key={e.id}>
+                {data.exercises.find((x) => x.id === e.exerciseId)?.name ??
+                  "Exercício"}
+                <span>
+                  {e.sets} × {e.reps}
+                </span>
+              </li>
+            ))}
+            {day.cardio && (
+              <li>
+                Cardio{day.cardio.required ? "" : " (opcional)"}
+                <span>{day.cardio.minutes ?? 20} min</span>
+              </li>
+            )}
+          </ul>
+          <Link className="primary full" to={`/aluno/treino/${day.id}`}>
+            {pending.some((d) => d.id === day.id)
+              ? "Retomar treino"
+              : "Começar treino"}
           </Link>
-        </div>
-        <div className="hero-letter" aria-hidden="true">
-          {day.label}
-          <span>VAMOS EM FRENTE</span>
-        </div>
-      </section>
+        </section>
+        <section className="card rhythm">
+          <h2>Seu ritmo</h2>
+          <div className="rhythm-week">
+            <strong>
+              {count}
+              <span>/{goal}</span>
+            </strong>
+            <p>
+              {count >= goal
+                ? "Meta da semana batida."
+                : `${plural(goal - count, "treino", "treinos")} para bater a meta da semana.`}
+              {streak > 1 && ` São ${streak} semanas seguidas na meta.`}
+            </p>
+          </div>
+          <Heatmap logs={logs} />
+        </section>
+      </div>
+      {comment && (
+        <section className="card trainer-note">
+          <h2>Recado do seu personal</h2>
+          <blockquote>{comment.trainerComment}</blockquote>
+          <small>
+            Sobre o treino {label(comment)} de {shortDate(comment.date)}
+          </small>
+        </section>
+      )}
       <div className="section-title">
-        <h2>Sua semana</h2>
-        <span>Meta: {goal} treinos</span>
-      </div>
-      <div className="week">
-        {Array.from({ length: 7 }, (_, i) => {
-          const date = addDays(startOfWeek(new Date(), { weekStartsOn: 1 }), i);
-          const key = format(date, "yyyy-MM-dd");
-          const done = logs.some(
-            (l) => l.date === key && l.status !== "nao_realizado",
-          );
-          return (
-            <div
-              key={key}
-              className={`${done ? "done" : ""} ${key === format(new Date(), "yyyy-MM-dd") ? "today" : ""}`}
-            >
-              <small>{format(date, "EEE", { locale: ptBR })}</small>
-              <b>{done ? <Check size={20} /> : format(date, "dd")}</b>
-            </div>
-          );
-        })}
-      </div>
-      <div className="stats">
-        <Stat
-          label="Presença na semana"
-          value={`${count} / ${goal}`}
-          detail="Treinos concluídos ou parciais"
-        />
-        <Stat
-          label="Seu programa"
-          value={plan.split === "custom" ? "Personalizado" : plan.split}
-          detail={plan.name}
-        />
-        <Stat
-          label="Cada treino conta"
-          value={<Flame size={31} />}
-          detail="Consistência vale mais que pressa."
-        />
-      </div>
-      <div className="section-title">
-        <h2>Seu programa</h2>
-        <span>Escolha outro dia, se precisar</span>
+        <h2>Fazer outro treino</h2>
       </div>
       <div className="day-cards">
         {plan.days.map((d) => (
           <button
             key={d.id}
             className={`day-card ${day.id === d.id ? "selected" : ""}`}
-            onClick={() => setChosen(d.id)}
+            aria-pressed={day.id === d.id}
+            onClick={() => {
+              setChosen(d.id);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
           >
             <strong>{d.label}</strong>
             <div>
               <b>{d.muscleGroups.join(", ") || "Treino personalizado"}</b>
-              <small>{d.exercises.length} exercícios</small>
+              <small>
+                {plural(d.exercises.length, "exercício", "exercícios")}
+              </small>
             </div>
           </button>
         ))}

@@ -2,136 +2,173 @@ import { weeklyGoal, inactivityThreshold } from "../domain/validation";
 import { StudentSettings } from "./StudentSettings";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Plus, Search, Users, Dumbbell } from "lucide-react";
+import { Plus, Search, Dumbbell, Pencil } from "lucide-react";
 import { useApp } from "../app/context";
-import { Heading, Stat, Empty, Field, dateLabel } from "../components/ui";
+import {
+  Heading,
+  Badge,
+  Empty,
+  Field,
+  initials,
+  plural,
+  shortDate,
+} from "../components/ui";
+import { Heatmap } from "../components/Heatmap";
 import { weekCount, inactiveDays } from "../domain/metrics";
 import { repositories as repo } from "../data/local";
 import { muscleGroups, type Exercise } from "../domain/models";
 import { History } from "./History";
+const plain = (text: string) =>
+  text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+/** Busca sem diferenciar acentos: "triceps" encontra "Tríceps". */
+const matches = (text: string, query: string) =>
+  plain(text).includes(plain(query.trim()));
+function useStudents() {
+  const { data } = useApp();
+  return data.users
+    .filter((u) => u.role === "aluno")
+    .map((student) => {
+      const logs = data.logs.filter((l) => l.studentId === student.id);
+      const days = inactiveDays(logs);
+      return {
+        student,
+        logs,
+        days,
+        plan: data.plans.find((p) => p.studentId === student.id && p.active),
+        attention: days === null || days >= inactivityThreshold(student),
+      };
+    })
+    .sort(
+      (a, b) =>
+        Number(b.attention) - Number(a.attention) ||
+        (b.days ?? Infinity) - (a.days ?? Infinity) ||
+        a.student.name.localeCompare(b.student.name),
+    );
+}
+type StudentSummary = ReturnType<typeof useStudents>[number];
 export function Dashboard() {
   const { data, user } = useApp();
-  const students = data.users.filter((u) => u.role === "aluno");
-  const alert = students.filter(
-    (s) =>
-      (inactiveDays(data.logs.filter((l) => l.studentId === s.id)) ?? 99) >=
-      inactivityThreshold(s),
-  );
+  const students = useStudents();
+  const attention = students.filter((s) => s.attention);
+  const others = students.filter((s) => !s.attention);
+  const recent = data.logs
+    .filter((l) => l.status !== "nao_realizado")
+    .slice(0, 6);
   return (
     <>
       <Heading
-        eyebrow="PAINEL DO PERSONAL"
         title={`Bom te ver, ${user!.name.split(" ")[0]}.`}
-        description="Cada aluno tem seu ritmo. Acompanhe de perto."
-        action={
-          <Link className="primary" to="/personal/alunos">
-            <Plus size={18} /> Gerenciar alunos
-          </Link>
-        }
+        description={`${plural(weekCount(data.logs), "treino", "treinos")} nesta semana, ${plural(students.length, "aluno", "alunos")} no total.`}
       />
-      <section className="hero compact">
+      <div className="dashboard">
         <div>
-          <span className="pill">ACOMPANHAMENTO QUE FAZ A DIFERENÇA</span>
-          <h2>
-            Pequenos passos.
-            <br />
-            Grandes conquistas.
-          </h2>
-          <p>Você orienta. Eles evoluem. Todo dia conta.</p>
+          {!students.length && (
+            <Empty
+              title="Nenhum aluno ainda"
+              action={
+                <Link className="primary" to="/personal/alunos">
+                  Cadastrar aluno
+                </Link>
+              }
+            >
+              Cadastre o primeiro aluno para montar o treino.
+            </Empty>
+          )}
+          {!!attention.length && (
+            <>
+              <h2>Precisam de atenção</h2>
+              <StudentList students={attention} />
+            </>
+          )}
+          {!!others.length && (
+            <>
+              <h2>Em dia</h2>
+              <StudentList students={others} />
+            </>
+          )}
         </div>
-        <div className="hero-symbol" aria-hidden="true"></div>
-      </section>
-      <div className="stats">
-        <Stat
-          label="Alunos ativos"
-          value={students.length}
-          detail="Pessoas em movimento"
-        />
-        <Stat
-          label="Treinos nesta semana"
-          value={weekCount(data.logs)}
-          detail="Execuções concluídas e parciais"
-        />
-        <Stat
-          label="Precisam de atenção"
-          value={alert.length}
-          detail="Conforme o alerta individual de cada aluno"
-        />
+        <section>
+          <h2>Treinos recentes</h2>
+          {!recent.length && (
+            <Empty>Os treinos dos alunos aparecem aqui.</Empty>
+          )}
+          <div className="list">
+            {recent.map((log) => {
+              const student = data.users.find((u) => u.id === log.studentId);
+              const day = data.plans
+                .find((p) => p.id === log.planId)
+                ?.days.find((d) => d.id === log.dayId);
+              return (
+                <Link
+                  className="recent"
+                  key={log.id}
+                  to={`/personal/alunos/${log.studentId}?dia=${log.date}#historico`}
+                >
+                  <div>
+                    <b>{student?.name}</b>
+                    <small>
+                      Treino {day?.label ?? "arquivado"}, {shortDate(log.date)}
+                    </small>
+                    {log.studentNote && (
+                      <blockquote>{log.studentNote}</blockquote>
+                    )}
+                    {log.studentNote && !log.trainerComment && (
+                      <small className="reply-hint">Responder ao aluno</small>
+                    )}
+                  </div>
+                  <Badge status={log.status} />
+                </Link>
+              );
+            })}
+          </div>
+        </section>
       </div>
-      <div className="section-title">
-        <h2>De olho na evolução</h2>
-        <Link to="/personal/relatorios">Ver relatórios</Link>
-      </div>
-      <StudentCards />
     </>
   );
 }
-function StudentCards({ query = "" }: { query?: string }) {
-  const { data } = useApp();
-  const students = data.users.filter(
-    (u) =>
-      u.role === "aluno" && u.name.toLowerCase().includes(query.toLowerCase()),
-  );
+function StudentList({ students }: { students: StudentSummary[] }) {
   return (
-    <div className="student-grid">
-      {!students.length && <Empty>Nenhum aluno encontrado.</Empty>}
-      {students.map((s) => {
-        const logs = data.logs.filter((l) => l.studentId === s.id);
-        const last = logs.find((l) => l.status !== "nao_realizado");
-        const days = inactiveDays(logs);
-        const warning = days === null || days >= inactivityThreshold(s);
-        return (
-          <Link
-            className="student-card"
-            key={s.id}
-            to={`/personal/alunos/${s.id}`}
-          >
-            <div className="row between">
-              <div className="avatar large">
-                {s.name
-                  .split(" ")
-                  .map((n) => n[0])
-                  .slice(0, 2)
-                  .join("")}
-              </div>
-            </div>
-            <h3>{s.name}</h3>
+    <div className="list">
+      {students.map(({ student, logs, days, plan, attention }) => (
+        <Link
+          className="student-row"
+          key={student.id}
+          to={`/personal/alunos/${student.id}`}
+        >
+          <div className="avatar">{initials(student.name)}</div>
+          <div className="student-info">
+            <b>{student.name}</b>
             <small>
-              {data.plans.find((p) => p.studentId === s.id && p.active)
-                ?.split ?? "Sem treino"}{" "}
-              · Meta de {weeklyGoal(s)}x por semana
+              {!plan
+                ? "Sem treino publicado"
+                : `${weekCount(logs)} de ${weeklyGoal(student)} nesta semana`}
             </small>
-            <div className="student-count">
-              <b>
-                {weekCount(logs)}
-                <span> / {weeklyGoal(s)}</span>
-              </b>
-              <span>treinos nesta semana</span>
-            </div>
-            <div className={`student-status ${warning ? "warning" : ""}`}>
-              <i />
+            <small className={attention ? "warning" : ""}>
               {days === null
                 ? "Ainda sem registro"
-                : warning
-                  ? `${days} dias sem treinar`
-                  : "Em movimento"}
-            </div>
-            <small>Último treino: {last ? dateLabel(last.date) : "—"}</small>
-          </Link>
-        );
-      })}
+                : days === 0
+                  ? "Treinou hoje"
+                  : days === 1
+                    ? "Treinou ontem"
+                    : `${attention ? "Parado" : "Último treino"} há ${days} dias`}
+            </small>
+          </div>
+          <Heatmap logs={logs} weeks={12} compact />
+        </Link>
+      ))}
     </div>
   );
 }
 export function Students() {
   const { perform } = useApp();
+  const students = useStudents();
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
+  const found = students.filter((s) => matches(s.student.name, query));
   return (
     <>
       <Heading
         title="Seus alunos"
-        description="Pessoas, objetivos e evolução. Tudo por aqui."
         action={
           <button className="primary" onClick={() => setAdding(!adding)}>
             <Plus size={18} /> Novo aluno
@@ -180,7 +217,15 @@ export function Students() {
           onChange={(e) => setQuery(e.target.value)}
         />
       </div>
-      <StudentCards query={query} />
+      {found.length ? (
+        <StudentList students={found} />
+      ) : (
+        <Empty>
+          {students.length
+            ? `Nenhum aluno com “${query}” no nome.`
+            : "Cadastre o primeiro aluno para montar o treino."}
+        </Empty>
+      )}
     </>
   );
 }
@@ -193,7 +238,6 @@ export function StudentDetail() {
   return (
     <>
       <Heading
-        eyebrow="ACOMPANHAMENTO INDIVIDUAL"
         title={s.name}
         description={s.email}
         action={
@@ -204,15 +248,16 @@ export function StudentDetail() {
         }
       />
       <div className="tabs">
-        <Link to="progresso">Fotos e progresso</Link>
-        <Link to={`/personal/relatorios?aluno=${s.id}`}>
-          Relatório individual
+        <Link className="button" to="progresso">
+          Fotos e peso
+        </Link>
+        <Link className="button" to={`/personal/relatorios?aluno=${s.id}`}>
+          Relatório
         </Link>
       </div>
       <section className="card">
         <div className="section-title">
           <h2>{plan?.name ?? "Sem treino ativo"}</h2>
-          <Users size={22} />
         </div>
         <div className="day-cards">
           {plan?.days.map((d) => (
@@ -220,17 +265,21 @@ export function StudentDetail() {
               <strong>{d.label}</strong>
               <div>
                 <b>{d.muscleGroups.join(", ")}</b>
-                <small>{d.exercises.length} exercícios</small>
+                <small>
+                  {plural(d.exercises.length, "exercício", "exercícios")}
+                </small>
               </div>
             </div>
           ))}
         </div>
       </section>
+      <div id="historico">
+        <History studentId={s.id} embedded />
+      </div>
       <StudentSettings
         key={`${s.id}:${s.weeklyGoal}:${s.inactivityDays}`}
         student={s}
       />
-      <History studentId={s.id} embedded />
     </>
   );
 }
@@ -239,11 +288,22 @@ export function Library() {
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState("");
   const [editing, setEditing] = useState<Exercise | null>(null);
+  const groups = muscleGroups
+    .map((name) => ({
+      name,
+      items: data.exercises.filter(
+        (e) =>
+          e.muscleGroup === name &&
+          (!group || group === name) &&
+          matches(e.name, query),
+      ),
+    }))
+    .filter((g) => g.items.length);
   return (
     <>
       <Heading
         title="Biblioteca de exercícios"
-        description="A base de um bom treino começa aqui."
+        description={plural(data.exercises.length, "exercício", "exercícios")}
         action={
           <button
             className="primary"
@@ -341,24 +401,34 @@ export function Library() {
           ))}
         </select>
       </div>
-      <div className="library-grid">
-        {data.exercises
-          .filter(
-            (e) =>
-              (!group || e.muscleGroup === group) &&
-              e.name.toLowerCase().includes(query.toLowerCase()),
-          )
-          .map((e) => (
-            <section className="card" key={e.id}>
-              <div className="exercise-icon">
-                <Dumbbell size={23} />
-              </div>
-              <small className="eyebrow">{e.muscleGroup}</small>
-              <h3>{e.name}</h3>
-              <p>{e.notes || "Sem orientações adicionais."}</p>
-              <button onClick={() => setEditing(e)}>Editar exercício</button>
-            </section>
-          ))}
+      {!groups.length && (
+        <Empty>Nenhum exercício encontrado com esse filtro.</Empty>
+      )}
+      <div className="library">
+        {groups.map(({ name, items }) => (
+          <section key={name}>
+            <h2>{name}</h2>
+            <div className="list">
+              {items.map((e) => (
+                <button
+                  className="library-row"
+                  key={e.id}
+                  aria-label={`Editar ${e.name}`}
+                  onClick={() => {
+                    setEditing(e);
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                >
+                  <span>
+                    <b>{e.name}</b>
+                    {e.notes && <small>{e.notes}</small>}
+                  </span>
+                  <Pencil size={17} />
+                </button>
+              ))}
+            </div>
+          </section>
+        ))}
       </div>
     </>
   );

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import {
   Activity,
   Home,
@@ -13,6 +13,7 @@ import {
   Sun,
   Download,
 } from "lucide-react";
+import { initials } from "../components/ui";
 import { useApp } from "./context";
 import { preferences } from "../data/local";
 interface InstallEvent extends Event {
@@ -21,13 +22,10 @@ interface InstallEvent extends Event {
 }
 export function Layout() {
   const { user, logout } = useApp();
+  const training = useLocation().pathname.startsWith("/aluno/treino/");
   const [theme, setTheme] = useState(preferences.theme);
   const [install, setInstall] = useState<InstallEvent | null>(null);
   const [online, setOnline] = useState(navigator.onLine);
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    preferences.setTheme(theme);
-  }, [theme]);
   useEffect(() => {
     const listener = (e: Event) => {
       e.preventDefault();
@@ -58,79 +56,63 @@ export function Layout() {
           ["/aluno/relatorio", "Relatório", BarChart3],
         ] as const);
   return (
-    <div className="shell">
+    <div className={`shell ${training ? "training" : ""}`}>
       <aside className="sidebar">
-        <a className="brand" href="/">
+        <Link className="brand" to={`/${user!.role}`}>
           <Activity />
-          <b>
-            ritmo<span>®</span>
-          </b>
-        </a>
-        <div className="workspace-label">
-          {user?.role === "personal" ? "ESPAÇO DO PERSONAL" : "SEU ESPAÇO"}
-        </div>
-        <nav>
+          <b>ritmo</b>
+        </Link>
+        <nav aria-label="Principal">
           {links.map(([path, label, Icon]) => (
-            <NavLink key={path} to={path} end>
-              <Icon size={20} />
+            <NavLink
+              key={path}
+              to={path}
+              end={path === "/aluno" || path === "/personal"}
+            >
+              <Icon size={21} />
               <span>{label}</span>
             </NavLink>
           ))}
         </nav>
-        <div className="sidebar-bottom">
-          <div className="local-note">
-            <i /> Fase 1 · Dados locais
-            <small>
-              Um passo de cada vez.
-              <br />
-              Evolução todos os dias.
-            </small>
-          </div>
-          <button className="ghost" onClick={() => void logout()}>
-            <LogOut size={18} /> Sair da conta
-          </button>
-        </div>
       </aside>
       <div className="main-wrap">
         <div className="topbar">
-          <span className="top-caption">CONSISTÊNCIA TRANSFORMA.</span>
+          <Link className="brand" to={`/${user!.role}`}>
+            <Activity />
+            <b>ritmo</b>
+          </Link>
           <div className="row">
-            <span className="online">
-              <i />
-              {online ? "Modo local" : "Offline"}
-            </span>
+            {!online && <span className="online">Sem internet</span>}
+            <div className="identity">
+              <div className="avatar">{initials(user!.name)}</div>
+              <span>{user!.name}</span>
+            </div>
             <button
               className="icon-button"
-              aria-label="Alternar tema"
-              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+              aria-label={
+                theme === "dark" ? "Usar tema claro" : "Usar tema escuro"
+              }
+              onClick={() => {
+                const next = theme === "dark" ? "light" : "dark";
+                document.documentElement.dataset.theme = next;
+                preferences.setTheme(next);
+                setTheme(next);
+              }}
             >
-              {theme === "dark" ? <Sun size={19} /> : <Moon size={19} />}
+              {theme === "dark" ? <Sun size={20} /> : <Moon size={20} />}
             </button>
-            <div className="avatar">
-              {user?.name
-                .split(" ")
-                .map((v) => v[0])
-                .slice(0, 2)
-                .join("")}
-            </div>
             <button
               className="icon-button"
               aria-label="Sair da conta"
               onClick={() => void logout()}
             >
-              <LogOut size={18} />
+              <LogOut size={20} />
             </button>
-            <div className="identity">
-              <b>{user?.name}</b>
-              <small>
-                {user?.role === "personal" ? "Personal trainer" : "Aluno"}
-              </small>
-            </div>
           </div>
         </div>
         <main>
           <Outlet />
-          {install && (
+          {install && !training && (
             <button
               className="install"
               onClick={async () => {
@@ -139,13 +121,10 @@ export function Layout() {
                 setInstall(null);
               }}
             >
-              <Download size={18} /> Instalar Ritmo no dispositivo
+              <Download size={18} /> Instalar o Ritmo neste aparelho
             </button>
           )}
         </main>
-        <footer>
-          RITMO <span>Feito para acompanhar a sua evolução.</span>
-        </footer>
       </div>
     </div>
   );
