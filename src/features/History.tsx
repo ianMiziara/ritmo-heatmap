@@ -58,12 +58,10 @@ export function History({
         <Heading
           title="Seu histórico"
           description={`${plural(all.filter((l) => l.status !== "nao_realizado").length, "treino registrado", "treinos registrados")} até aqui.`}
-        />
+        >
+          <Heatmap logs={all} weeks={26} />
+        </Heading>
       )}
-      <section className="card">
-        <h2>Últimos seis meses</h2>
-        <Heatmap logs={all} weeks={26} />
-      </section>
       <div className="history">
         <section className="card">
           <div className="section-title">

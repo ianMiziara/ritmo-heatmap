@@ -1,10 +1,10 @@
 import { useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, Check } from "lucide-react";
+import { ArrowLeft, Check, Flag } from "lucide-react";
 import { format } from "date-fns";
 import { useApp } from "../app/context";
 import { useDraft } from "../app/useDraft";
-import { Field } from "../components/ui";
+import { Field, Heading } from "../components/ui";
 import { RestTimer } from "../components/RestTimer";
 import { prepareRestSignal } from "../components/restSignal";
 import { repositories as repo } from "../data/local";
@@ -65,6 +65,13 @@ export function ExecutionForm({
   const [opened, setOpened] = useState<string | null>(null);
   const openId =
     opened ?? day.exercises.find((e) => !value.decisions[e.id])?.id ?? "";
+  const open = day.exercises.find((e) => e.id === openId);
+  const exerciseOf = (p: PlannedExercise) =>
+    data.exercises.find((e) => e.id === p.exerciseId);
+  const show = (id: string) => {
+    setOpened(id);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
   const progress = day.exercises.filter((e) => value.decisions[e.id]).length;
   const history = useMemo(
     () =>
@@ -163,45 +170,22 @@ export function ExecutionForm({
   const alreadySaved = data.logs.some((log) => log.id === value.id);
   return (
     <>
-      <header className="workout-bar">
-        <Link
-          className="button icon-button"
-          to="/aluno"
-          aria-label="Pausar e voltar"
-        >
-          <ArrowLeft size={22} />
-        </Link>
-        <h1>
-          Treino {day.label}
-          <small>{day.muscleGroups.join(", ")}</small>
-        </h1>
-        <b>
-          {progress}/{day.exercises.length}
-        </b>
-        <progress
-          aria-label="Exercícios registrados"
-          max={day.exercises.length || 1}
-          value={progress}
-        />
-      </header>
-      {(draft.error || alreadySaved) && (
-        <div
-          className={`draft-status ${draft.error ? "error" : ""}`}
-          role="status"
-        >
-          {draft.error ||
-            "Esta sessão já foi concluída. Abra um novo treino pela tela Hoje."}
-        </div>
-      )}
       {alreadySaved ? (
-        <button
-          onClick={() => {
-            draft.clear();
-            navigate("/aluno");
-          }}
-        >
-          Voltar para Hoje
-        </button>
+        <Heading
+          title="Este treino já foi concluído"
+          description="Comece um novo pela tela Hoje."
+          action={
+            <button
+              className="primary"
+              onClick={() => {
+                draft.clear();
+                navigate("/aluno");
+              }}
+            >
+              Voltar para Hoje
+            </button>
+          }
+        />
       ) : (
         <>
           <form
@@ -260,112 +244,190 @@ export function ExecutionForm({
               setBusy(false);
             }}
           >
-            <fieldset disabled={busy} className="execution-fieldset">
-              <div className="exercise-list">
-                {day.exercises.map((p, index) => (
-                  <ExecutionExercise
-                    key={p.id}
-                    position={index + 1}
-                    planned={p}
-                    exercise={data.exercises.find((e) => e.id === p.exerciseId)}
-                    entry={value.entries[p.id]}
-                    decision={value.decisions[p.id]}
-                    setsDone={value.setsDone?.[p.id] ?? []}
-                    targets={Array.from({ length: p.sets }, (_, i) =>
-                      targetFor(p, i),
-                    )}
-                    last={history.get(p.id)}
-                    open={openId === p.id}
-                    onToggle={() => setOpened(openId === p.id ? "" : p.id)}
-                    onUpdate={(entry) => update(p.id, entry)}
-                    onDecide={(decision) => decide(p.id, decision)}
-                    onToggleSet={(i) => toggleSet(p, i)}
-                  />
-                ))}
-              </div>
-              <section className="card finish">
-                <h2>Para terminar</h2>
-                {day.cardio && (
-                  <>
-                    <label className="check-field">
-                      <input
-                        type="checkbox"
-                        checked={value.cardio}
-                        onChange={(e) => patch({ cardio: e.target.checked })}
+            <fieldset
+              disabled={busy}
+              className="execution-fieldset workout-layout"
+            >
+              <section className="stage workout">
+                <header className="workout-bar">
+                  <Link
+                    className="button icon-button"
+                    to="/aluno"
+                    aria-label="Pausar e voltar"
+                  >
+                    <ArrowLeft size={22} />
+                  </Link>
+                  <h1>Treino {day.label}</h1>
+                  <div
+                    className="workout-steps"
+                    role="img"
+                    aria-label={`${progress} de ${day.exercises.length} exercícios registrados`}
+                  >
+                    {day.exercises.map((e) => (
+                      <i
+                        key={e.id}
+                        className={`${value.decisions[e.id] ?? ""} ${openId === e.id ? "current" : ""}`}
                       />
-                      Fiz o cardio{" "}
-                      {day.cardio.required ? "(obrigatório)" : "(opcional)"}
-                    </label>
-                    {day.cardio.notes && <p>{day.cardio.notes}</p>}
-                    {value.cardio && (
-                      <Field label="Minutos de cardio">
-                        <input
-                          type="number"
-                          min="1"
-                          max="600"
-                          required
-                          value={value.minutes}
-                          onChange={(e) =>
-                            patch({ minutes: Number(e.target.value) })
-                          }
-                        />
-                      </Field>
-                    )}
-                  </>
-                )}
-                <fieldset className="effort">
-                  <legend>Como foi o esforço?</legend>
-                  <div>
-                    {([1, 2, 3, 4, 5] as const).map((n) => (
-                      <label key={n}>
-                        <input
-                          type="radio"
-                          name="effort"
-                          checked={value.effort === n}
-                          onChange={() => patch({ effort: n })}
-                        />
-                        <span>{n}</span>
-                      </label>
                     ))}
                   </div>
-                  <small>1 é leve, 5 é muito intenso.</small>
-                </fieldset>
-                <Field label="Como você se sentiu? (opcional)">
-                  <textarea
-                    value={value.note}
-                    onChange={(e) => patch({ note: e.target.value })}
-                    placeholder="Conte ao seu personal…"
-                  />
-                </Field>
-                {(Object.values(value.decisions).includes("skipped") ||
-                  (progress === day.exercises.length &&
-                    day.cardio?.required &&
-                    !value.cardio)) && (
-                  <p className="completion-note">
-                    Este treino entra como parcial, porque tem exercício pulado
-                    ou cardio obrigatório sem marcar.
-                  </p>
+                </header>
+                {draft.error && (
+                  <div className="draft-status error" role="status">
+                    {draft.error}
+                  </div>
                 )}
-                <button
-                  className="primary full"
-                  disabled={
-                    busy ||
-                    progress !== day.exercises.length ||
-                    !day.exercises.length
-                  }
-                >
-                  {busy ? "Salvando…" : "Concluir treino"}
-                  <Check size={20} />
-                </button>
-                {progress < day.exercises.length && (
-                  <p className="hint">
-                    {day.exercises.length - progress === 1
-                      ? "Falta 1 exercício para concluir."
-                      : `Faltam ${day.exercises.length - progress} exercícios para concluir.`}{" "}
-                    O que você já marcou fica salvo se sair.
-                  </p>
+                {open ? (
+                  <ExecutionExercise
+                    key={open.id}
+                    planned={open}
+                    exercise={exerciseOf(open)}
+                    entry={value.entries[open.id]}
+                    decision={value.decisions[open.id]}
+                    setsDone={value.setsDone?.[open.id] ?? []}
+                    targets={Array.from({ length: open.sets }, (_, i) =>
+                      targetFor(open, i),
+                    )}
+                    last={history.get(open.id)}
+                    onUpdate={(entry) => update(open.id, entry)}
+                    onDecide={(decision) => decide(open.id, decision)}
+                    onToggleSet={(i) => toggleSet(open, i)}
+                  />
+                ) : (
+                  <div className="finish">
+                    <h2>Para terminar</h2>
+                    {day.cardio && (
+                      <>
+                        <label className="check-field">
+                          <input
+                            type="checkbox"
+                            checked={value.cardio}
+                            onChange={(e) =>
+                              patch({ cardio: e.target.checked })
+                            }
+                          />
+                          Fiz o cardio{" "}
+                          {day.cardio.required ? "(obrigatório)" : "(opcional)"}
+                        </label>
+                        {day.cardio.notes && <p>{day.cardio.notes}</p>}
+                        {value.cardio && (
+                          <Field label="Minutos de cardio">
+                            <input
+                              type="number"
+                              min="1"
+                              max="600"
+                              required
+                              value={value.minutes}
+                              onChange={(e) =>
+                                patch({ minutes: Number(e.target.value) })
+                              }
+                            />
+                          </Field>
+                        )}
+                      </>
+                    )}
+                    <fieldset className="effort">
+                      <legend>Como foi o esforço?</legend>
+                      <div>
+                        {([1, 2, 3, 4, 5] as const).map((n) => (
+                          <label key={n}>
+                            <input
+                              type="radio"
+                              name="effort"
+                              checked={value.effort === n}
+                              onChange={() => patch({ effort: n })}
+                            />
+                            <span>{n}</span>
+                          </label>
+                        ))}
+                      </div>
+                      <small>1 é leve, 5 é muito intenso.</small>
+                    </fieldset>
+                    <Field label="Como você se sentiu? (opcional)">
+                      <textarea
+                        value={value.note}
+                        onChange={(e) => patch({ note: e.target.value })}
+                        placeholder="Conte ao seu personal…"
+                      />
+                    </Field>
+                    {(Object.values(value.decisions).includes("skipped") ||
+                      (progress === day.exercises.length &&
+                        day.cardio?.required &&
+                        !value.cardio)) && (
+                      <p className="completion-note">
+                        Este treino entra como parcial, porque tem exercício
+                        pulado ou cardio obrigatório sem marcar.
+                      </p>
+                    )}
+                    <button
+                      className="primary full"
+                      disabled={
+                        busy ||
+                        progress !== day.exercises.length ||
+                        !day.exercises.length
+                      }
+                    >
+                      {busy ? "Salvando…" : "Concluir treino"}
+                      <Check size={20} />
+                    </button>
+                    {progress < day.exercises.length && (
+                      <p>
+                        {day.exercises.length - progress === 1
+                          ? "Falta 1 exercício para concluir."
+                          : `Faltam ${day.exercises.length - progress} exercícios para concluir.`}{" "}
+                        O que você já marcou fica salvo se sair.
+                      </p>
+                    )}
+                  </div>
                 )}
               </section>
+              <nav className="exercise-list" aria-label="Exercícios do treino">
+                {day.exercises.map((p, index) => {
+                  const decision = value.decisions[p.id];
+                  const ticked =
+                    value.setsDone?.[p.id]?.filter(Boolean).length ?? 0;
+                  return (
+                    <button
+                      type="button"
+                      key={p.id}
+                      className={`exercise-row ${decision ?? ""}`}
+                      aria-current={openId === p.id ? "step" : undefined}
+                      onClick={() => show(p.id)}
+                    >
+                      <span className="exercise-mark">
+                        {decision === "done" ? <Check size={20} /> : index + 1}
+                      </span>
+                      <span>
+                        <b>{exerciseOf(p)?.name ?? "Exercício"}</b>
+                        <small>
+                          {decision === "skipped"
+                            ? "Pulado"
+                            : ticked && !decision
+                              ? `${ticked} de ${p.sets} séries feitas`
+                              : `${p.sets} × ${p.reps}`}
+                        </small>
+                      </span>
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  className="exercise-row"
+                  aria-current={open ? undefined : "step"}
+                  onClick={() => show("")}
+                >
+                  <span className="exercise-mark">
+                    <Flag size={18} />
+                  </span>
+                  <span>
+                    <b>Finalizar</b>
+                    <small>
+                      {day.cardio
+                        ? `Cardio de ${day.cardio.minutes ?? 20} min e esforço`
+                        : "Esforço e recado"}
+                    </small>
+                  </span>
+                </button>
+              </nav>
             </fieldset>
           </form>
           <RestTimer

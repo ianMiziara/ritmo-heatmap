@@ -2,7 +2,8 @@
 
 - TypeScript, build de produção e PWA: aprovados. 31 testes em 5 arquivos: aprovados.
 - No navegador (Chromium, 390 px com toque): série marcada com carga digitada e com a sugerida, desmarcada, retomada após recarga, exercício feito sem anotar, pulado, conclusão como parcial, recado do aluno, resposta do personal, busca sem acento, edição de exercício, edição e publicação de treino, dois check-ins com foto e comparação.
-- Telas do personal sem rolagem horizontal em 320 e 390 px. Temas claro e escuro conferidos por captura.
+- Layout novo: o mesmo percurso foi repetido na tela de uma série por vez, com os botões de − e +.
+- Telas do aluno e do personal sem rolagem horizontal em 320 e 390 px. Temas claro e escuro conferidos por captura.
 - Não verificado: aparelho físico, Safari/iOS, e o som e a vibração do fim do descanso.
 
 ---

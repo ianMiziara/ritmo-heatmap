@@ -7,12 +7,17 @@ import { useApp } from "../app/context";
 import {
   Heading,
   Badge,
+  Stat,
   Empty,
   Field,
+  capital,
   initials,
   plural,
   shortDate,
 } from "../components/ui";
+import { DayCard } from "../components/DayCard";
+import { MuscleMap } from "../components/MuscleMap";
+import { format, subDays } from "date-fns";
 import { Heatmap } from "../components/Heatmap";
 import { weekCount, inactiveDays } from "../domain/metrics";
 import { repositories as repo } from "../data/local";
@@ -51,15 +56,34 @@ export function Dashboard() {
   const students = useStudents();
   const attention = students.filter((s) => s.attention);
   const others = students.filter((s) => !s.attention);
+  const since = format(subDays(new Date(), 30), "yyyy-MM-dd");
+  const unanswered = data.logs.filter(
+    (l) => l.studentNote && !l.trainerComment && l.date >= since,
+  ).length;
   const recent = data.logs
     .filter((l) => l.status !== "nao_realizado")
     .slice(0, 6);
   return (
     <>
-      <Heading
-        title={`Bom te ver, ${user!.name.split(" ")[0]}.`}
-        description={`${plural(weekCount(data.logs), "treino", "treinos")} nesta semana, ${plural(students.length, "aluno", "alunos")} no total.`}
-      />
+      <Heading title={`Bom te ver, ${user!.name.split(" ")[0]}.`}>
+        <div className="stats">
+          <Stat
+            label="Treinos na semana"
+            value={weekCount(data.logs)}
+            detail={`Meta somada de ${students.reduce((sum, s) => sum + weeklyGoal(s.student), 0)}`}
+          />
+          <Stat
+            label="Precisam de atenção"
+            value={attention.length}
+            detail={`De ${plural(students.length, "aluno", "alunos")}`}
+          />
+          <Stat
+            label="Recados sem resposta"
+            value={unanswered}
+            detail="Nos últimos 30 dias"
+          />
+        </div>
+      </Heading>
       <div className="dashboard">
         <div>
           {!students.length && (
@@ -150,7 +174,7 @@ function StudentList({ students }: { students: StudentSummary[] }) {
                   ? "Treinou hoje"
                   : days === 1
                     ? "Treinou ontem"
-                    : `${attention ? "Parado" : "Último treino"} há ${days} dias`}
+                    : `${attention ? "Parado" : "Treinou"} há ${days} dias`}
             </small>
           </div>
           <Heatmap logs={logs} weeks={12} compact />
@@ -174,7 +198,17 @@ export function Students() {
             <Plus size={18} /> Novo aluno
           </button>
         }
-      />
+      >
+        <div className="search">
+          <Search size={19} />
+          <input
+            aria-label="Buscar aluno"
+            placeholder="Buscar por nome…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </div>
+      </Heading>
       {adding && (
         <form
           className="card"
@@ -208,15 +242,6 @@ export function Students() {
           <button className="primary">Cadastrar aluno</button>
         </form>
       )}
-      <div className="search">
-        <Search size={19} />
-        <input
-          aria-label="Buscar aluno"
-          placeholder="Buscar por nome…"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-      </div>
       {found.length ? (
         <StudentList students={found} />
       ) : (
@@ -246,29 +271,26 @@ export function StudentDetail() {
             {plan ? "Editar treino" : "Criar treino"}
           </Link>
         }
-      />
-      <div className="tabs">
-        <Link className="button" to="progresso">
-          Fotos e peso
-        </Link>
-        <Link className="button" to={`/personal/relatorios?aluno=${s.id}`}>
-          Relatório
-        </Link>
-      </div>
-      <section className="card">
-        <div className="section-title">
-          <h2>{plan?.name ?? "Sem treino ativo"}</h2>
+      >
+        <Heatmap
+          logs={data.logs.filter((l) => l.studentId === s.id)}
+          weeks={26}
+        />
+        <div className="tabs">
+          <Link className="button" to="progresso">
+            Fotos e peso
+          </Link>
+          <Link className="button" to={`/personal/relatorios?aluno=${s.id}`}>
+            Relatório
+          </Link>
         </div>
+      </Heading>
+      <section>
+        <h2>{plan?.name ?? "Sem treino publicado"}</h2>
         <div className="day-cards">
           {plan?.days.map((d) => (
             <div className="day-card" key={d.id}>
-              <strong>{d.label}</strong>
-              <div>
-                <b>{d.muscleGroups.join(", ")}</b>
-                <small>
-                  {plural(d.exercises.length, "exercício", "exercícios")}
-                </small>
-              </div>
+              <DayCard day={d} />
             </div>
           ))}
         </div>
@@ -318,7 +340,29 @@ export function Library() {
             <Plus size={18} /> Novo exercício
           </button>
         }
-      />
+      >
+        <div className="search">
+          <Search size={19} />
+          <input
+            aria-label="Buscar exercício"
+            placeholder="Buscar exercício…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </div>
+        <div className="chips scroll" role="group" aria-label="Grupo muscular">
+          {["", ...muscleGroups].map((g) => (
+            <button
+              key={g}
+              aria-pressed={group === g}
+              className={group === g ? "selected" : ""}
+              onClick={() => setGroup(g)}
+            >
+              {capital(g) || "Todos"}
+            </button>
+          ))}
+        </div>
+      </Heading>
       {editing && (
         <form
           className="card"
@@ -380,34 +424,16 @@ export function Library() {
           </div>
         </form>
       )}
-      <div className="filters">
-        <div className="search">
-          <Search size={19} />
-          <input
-            aria-label="Buscar exercício"
-            placeholder="Buscar exercício…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </div>
-        <select
-          aria-label="Filtrar por grupo"
-          value={group}
-          onChange={(e) => setGroup(e.target.value)}
-        >
-          <option value="">Todos os grupos</option>
-          {muscleGroups.map((g) => (
-            <option key={g}>{g}</option>
-          ))}
-        </select>
-      </div>
       {!groups.length && (
         <Empty>Nenhum exercício encontrado com esse filtro.</Empty>
       )}
       <div className="library">
         {groups.map(({ name, items }) => (
           <section key={name}>
-            <h2>{name}</h2>
+            <div className="library-head">
+              <MuscleMap groups={[name]} />
+              <h2>{name}</h2>
+            </div>
             <div className="list">
               {items.map((e) => (
                 <button

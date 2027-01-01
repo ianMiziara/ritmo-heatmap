@@ -10,9 +10,23 @@ import { Link, useParams } from "react-router-dom";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { useApp } from "../app/context";
-import { Heading, Empty, plural, shortDate } from "../components/ui";
+import {
+  Heading,
+  Empty,
+  plural,
+  shortDate,
+  statusLabel,
+} from "../components/ui";
+import { DayCard } from "../components/DayCard";
+import { MuscleMap } from "../components/MuscleMap";
+import { Check, HeartPulse, Play } from "lucide-react";
 import { Heatmap } from "../components/Heatmap";
-import { goalStreak } from "../domain/rhythm";
+import {
+  goalStreak,
+  lastPerformance,
+  rhythmWeeks,
+  setTarget,
+} from "../domain/rhythm";
 import type { WorkoutLog } from "../domain/models";
 import { nextDay, weekCount } from "../domain/metrics";
 export function Today() {
@@ -53,109 +67,159 @@ export function Today() {
     data.plans
       .find((p) => p.id === log.planId)
       ?.days.find((d) => d.id === log.dayId)?.label ?? "";
+  const week = rhythmWeeks(logs, 1)[0];
+  const resume = pending.some((d) => d.id === day.id);
+  const others = pending.filter((d) => d.id !== day.id);
   return (
     <>
-      <Heading
-        title={`Bora, ${user!.name.split(" ")[0]}?`}
-        description={date[0].toUpperCase() + date.slice(1)}
-      />
-      {pending.map((d) => (
-        <div className="resume-banner" key={d.id}>
-          <div>
-            <b>Treino {d.label} em andamento</b>
-            <p>Suas séries estão salvas.</p>
-          </div>
-          <Link className="button" to={`/aluno/treino/${d.id}`}>
-            Retomar treino
-          </Link>
+      <header className="stage today">
+        <div className="today-top">
+          <h1>Bora, {user!.name.split(" ")[0]}?</h1>
+          <p>{date[0].toUpperCase() + date.slice(1)}</p>
         </div>
-      ))}
-      <div className="today">
-        <section className="hero">
-          <p className="hero-lead">
-            {chosen
-              ? "Treino escolhido"
-              : trainedToday
-                ? `Treino ${label(trainedToday)} feito hoje. O próximo é`
-                : "Treino de hoje"}
-          </p>
-          <div className="hero-title">
-            <strong>{day.label}</strong>
+        <ol className="week" aria-label="Treinos desta semana">
+          {week.map((d, i) => (
+            <li
+              key={d.date}
+              className={`${d.status ?? ""} ${d.today ? "is-today" : ""}`}
+              aria-label={`${shortDate(d.date)}: ${d.status ? statusLabel(d.status) : d.future ? "ainda não chegou" : "sem registro"}`}
+            >
+              <span>{"STQQSSD"[i]}</span>
+              <i>
+                {d.status && d.status !== "nao_realizado" ? (
+                  <Check size={20} strokeWidth={3} />
+                ) : (
+                  Number(d.date.slice(8))
+                )}
+              </i>
+            </li>
+          ))}
+        </ol>
+        <div className="today-workout">
+          <div>
+            <p>
+              {chosen
+                ? "Treino escolhido"
+                : trainedToday
+                  ? `Treino ${label(trainedToday)} feito. O próximo é`
+                  : "Treino de hoje"}
+            </p>
+            <strong className="today-letter">{day.label}</strong>
             <h2>{day.muscleGroups.join(", ") || "Treino personalizado"}</h2>
           </div>
-          <ul>
-            {day.exercises.map((e) => (
-              <li key={e.id}>
-                {data.exercises.find((x) => x.id === e.exerciseId)?.name ??
-                  "Exercício"}
-                <span>
-                  {e.sets} × {e.reps}
-                </span>
-              </li>
-            ))}
+          <MuscleMap groups={day.muscleGroups} both />
+        </div>
+        <Link className="primary full start" to={`/aluno/treino/${day.id}`}>
+          <Play size={22} fill="currentColor" />
+          {resume ? "Retomar treino" : "Começar treino"}
+        </Link>
+        {others.map((d) => (
+          <Link className="button full" key={d.id} to={`/aluno/treino/${d.id}`}>
+            Retomar o treino {d.label}, que ficou pela metade
+          </Link>
+        ))}
+      </header>
+      <div className="split">
+        <section>
+          <h2>O que tem hoje</h2>
+          <ol className="list plan-list">
+            {day.exercises.map((e) => {
+              const exercise = data.exercises.find(
+                (x) => x.id === e.exerciseId,
+              );
+              const load = setTarget(
+                e,
+                plan.id,
+                lastPerformance(e.exerciseId, user!.id, data.plans, data.logs),
+                0,
+              ).load;
+              return (
+                <li key={e.id}>
+                  <MuscleMap groups={exercise ? [exercise.muscleGroup] : []} />
+                  <span>
+                    <b>{exercise?.name ?? "Exercício"}</b>
+                    <small>
+                      {e.sets} × {e.reps}
+                    </small>
+                  </span>
+                  {load !== undefined && (
+                    <strong>
+                      {load.toLocaleString("pt-BR")}
+                      <small> kg</small>
+                    </strong>
+                  )}
+                </li>
+              );
+            })}
             {day.cardio && (
               <li>
-                Cardio{day.cardio.required ? "" : " (opcional)"}
-                <span>{day.cardio.minutes ?? 20} min</span>
+                <span className="cardio-icon">
+                  <HeartPulse size={26} />
+                </span>
+                <span>
+                  <b>Cardio</b>
+                  <small>
+                    {day.cardio.required ? "Obrigatório" : "Opcional"}
+                  </small>
+                </span>
+                <strong>
+                  {day.cardio.minutes ?? 20}
+                  <small> min</small>
+                </strong>
               </li>
             )}
-          </ul>
-          <Link className="primary full" to={`/aluno/treino/${day.id}`}>
-            {pending.some((d) => d.id === day.id)
-              ? "Retomar treino"
-              : "Começar treino"}
-          </Link>
+          </ol>
         </section>
-        <section className="card rhythm">
-          <h2>Seu ritmo</h2>
-          <div className="rhythm-week">
-            <strong>
-              {count}
-              <span>/{goal}</span>
-            </strong>
-            <p>
-              {count >= goal
-                ? "Meta da semana batida."
-                : `${plural(goal - count, "treino", "treinos")} para bater a meta da semana.`}
-              {streak > 1 && ` São ${streak} semanas seguidas na meta.`}
-            </p>
-          </div>
-          <Heatmap logs={logs} />
-        </section>
-      </div>
-      {comment && (
-        <section className="card trainer-note">
-          <h2>Recado do seu personal</h2>
-          <blockquote>{comment.trainerComment}</blockquote>
-          <small>
-            Sobre o treino {label(comment)} de {shortDate(comment.date)}
-          </small>
-        </section>
-      )}
-      <div className="section-title">
-        <h2>Fazer outro treino</h2>
-      </div>
-      <div className="day-cards">
-        {plan.days.map((d) => (
-          <button
-            key={d.id}
-            className={`day-card ${day.id === d.id ? "selected" : ""}`}
-            aria-pressed={day.id === d.id}
-            onClick={() => {
-              setChosen(d.id);
-              window.scrollTo({ top: 0, behavior: "smooth" });
-            }}
-          >
-            <strong>{d.label}</strong>
-            <div>
-              <b>{d.muscleGroups.join(", ") || "Treino personalizado"}</b>
-              <small>
-                {plural(d.exercises.length, "exercício", "exercícios")}
-              </small>
+        <div>
+          <section>
+            <h2>Seu ritmo</h2>
+            <div className="card rhythm">
+              <div className="rhythm-week">
+                <strong>
+                  {count}
+                  <span>/{goal}</span>
+                </strong>
+                <p>
+                  {count >= goal
+                    ? "Meta da semana batida."
+                    : `${plural(goal - count, "treino", "treinos")} para bater a meta da semana.`}
+                  {streak > 1 && ` São ${streak} semanas seguidas na meta.`}
+                </p>
+              </div>
+              <Heatmap logs={logs} />
             </div>
-          </button>
-        ))}
+          </section>
+          {comment && (
+            <section>
+              <h2>Recado do seu personal</h2>
+              <div className="trainer-note">
+                <p>{comment.trainerComment}</p>
+                <small>
+                  Sobre o treino {label(comment)} de {shortDate(comment.date)}
+                </small>
+              </div>
+            </section>
+          )}
+        </div>
       </div>
+      <section>
+        <h2>Trocar o treino</h2>
+        <div className="day-cards">
+          {plan.days.map((d) => (
+            <button
+              key={d.id}
+              className={`day-card ${day.id === d.id ? "selected" : ""}`}
+              aria-pressed={day.id === d.id}
+              onClick={() => {
+                setChosen(d.id);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+            >
+              <DayCard day={d} />
+            </button>
+          ))}
+        </div>
+      </section>
     </>
   );
 }

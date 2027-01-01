@@ -22,7 +22,14 @@ import {
 } from "recharts";
 import { ptBR } from "date-fns/locale";
 import { useApp } from "../app/context";
-import { Heading, Stat, Field, Empty, plural } from "../components/ui";
+import {
+  Heading,
+  Stat,
+  Field,
+  Empty,
+  plural,
+  dateLabel,
+} from "../components/ui";
 const dayMonth = (date: string) => format(parseISO(date), "dd/MM");
 const axis = {
   tickLine: false,
@@ -171,103 +178,111 @@ export function Reports() {
     <>
       <Heading
         title={user!.role === "personal" ? "Relatórios" : "Seu relatório"}
-      />
-      <section className="card filters">
-        {user!.role === "personal" && (
-          <Field label="Aluno">
-            <select
-              value={selected}
-              onChange={(e) => setSelected(e.target.value)}
-            >
-              {students.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </Field>
-        )}
-        <div className="chips" role="group" aria-label="Período">
-          {[
-            [30, "30 dias"],
-            [90, "3 meses"],
-            [365, "1 ano"],
-          ].map(([days, label]) => {
-            const start = format(
-              subDays(new Date(), Number(days) - 1),
-              "yyyy-MM-dd",
-            );
-            const active =
-              from === start && to === format(new Date(), "yyyy-MM-dd");
-            return (
-              <button
-                key={days}
-                aria-pressed={active}
-                className={active ? "selected" : ""}
-                onClick={() => {
-                  setFrom(start);
-                  setTo(format(new Date(), "yyyy-MM-dd"));
-                  setGrouping(Number(days) > 90 ? "month" : "week");
-                }}
+      >
+        <div className="filters">
+          {user!.role === "personal" && (
+            <Field label="Aluno">
+              <select
+                value={selected}
+                onChange={(e) => setSelected(e.target.value)}
               >
-                {label}
-              </button>
-            );
-          })}
+                {students.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+          <div className="chips" role="group" aria-label="Período">
+            {[
+              [30, "30 dias"],
+              [90, "3 meses"],
+              [365, "1 ano"],
+            ].map(([days, label]) => {
+              const start = format(
+                subDays(new Date(), Number(days) - 1),
+                "yyyy-MM-dd",
+              );
+              const active =
+                from === start && to === format(new Date(), "yyyy-MM-dd");
+              return (
+                <button
+                  key={days}
+                  aria-pressed={active}
+                  className={active ? "selected" : ""}
+                  onClick={() => {
+                    setFrom(start);
+                    setTo(format(new Date(), "yyyy-MM-dd"));
+                    setGrouping(Number(days) > 90 ? "month" : "week");
+                  }}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
         </div>
-        <Field label="De">
-          <input
-            type="date"
-            required
-            value={from}
-            max={to}
-            onChange={(e) => {
-              if (e.target.value) setFrom(e.target.value);
-            }}
+        <details className="period">
+          <summary>
+            De {dateLabel(from)} a {dateLabel(to)}
+          </summary>
+          <div className="filters">
+            <Field label="De">
+              <input
+                type="date"
+                required
+                value={from}
+                max={to}
+                onChange={(e) => {
+                  if (e.target.value) setFrom(e.target.value);
+                }}
+              />
+            </Field>
+            <Field label="Até">
+              <input
+                type="date"
+                required
+                value={to}
+                min={from}
+                onChange={(e) => {
+                  if (e.target.value) setTo(e.target.value);
+                }}
+              />
+            </Field>
+            <Field label="Agrupar">
+              <select
+                value={grouping}
+                onChange={(e) => setGrouping(e.target.value)}
+              >
+                <option value="week">Por semana</option>
+                <option value="month">Por mês</option>
+              </select>
+            </Field>
+          </div>
+        </details>
+        <div className="stats">
+          <Stat
+            label="Treinos concluídos"
+            value={done.length}
+            detail={`${plural(valid.length - done.length, "parcial", "parciais")}, ${plural(logs.length - valid.length, "não realizado", "não realizados")}`}
           />
-        </Field>
-        <Field label="Até">
-          <input
-            type="date"
-            required
-            value={to}
-            min={from}
-            onChange={(e) => {
-              if (e.target.value) setTo(e.target.value);
-            }}
+          <Stat
+            label="Exercícios pulados"
+            value={`${entries.length ? Math.round((skipped.length / entries.length) * 100) : 0}%`}
+            detail={`${skipped.length} de ${entries.length} exercícios registrados`}
           />
-        </Field>
-        <Field label="Agrupar">
-          <select
-            value={grouping}
-            onChange={(e) => setGrouping(e.target.value)}
-          >
-            <option value="week">Por semana</option>
-            <option value="month">Por mês</option>
-          </select>
-        </Field>
-      </section>
-      <div className="stats">
-        <Stat
-          label="Treinos concluídos"
-          value={done.length}
-          detail={`${plural(valid.length - done.length, "parcial", "parciais")}, ${plural(logs.length - valid.length, "não realizado", "não realizados")}`}
-        />
-        <Stat
-          label="Exercícios pulados"
-          value={`${entries.length ? Math.round((skipped.length / entries.length) * 100) : 0}%`}
-          detail={`${skipped.length} de ${entries.length} exercícios registrados`}
-        />
-        <Stat
-          label="Cardio feito"
-          value={
-            cardio.length
-              ? `${Math.round((cardioCount / cardio.length) * 100)}%`
-              : "—"
-          }
-          detail={`${cardioCount} de ${cardio.length} treinos com cardio previsto`}
-        />
-      </div>
+          <Stat
+            label="Cardio feito"
+            value={
+              cardio.length
+                ? `${Math.round((cardioCount / cardio.length) * 100)}%`
+                : "—"
+            }
+            detail={`${cardioCount} de ${cardio.length} treinos com cardio previsto`}
+          />
+        </div>
+      </Heading>
       {!logs.length && (
         <Empty title="Sem treinos neste período">
           Escolha um período maior para ver os registros.

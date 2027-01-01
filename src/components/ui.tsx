@@ -13,6 +13,8 @@ export const initials = (name = "") =>
     .map((part) => part[0])
     .slice(0, 2)
     .join("");
+export const capital = (text: string) =>
+  text.charAt(0).toUpperCase() + text.slice(1);
 export const plural = (count: number, one: string, many: string) =>
   `${count} ${count === 1 ? one : many}`;
 export const statusLabel = (status: string) =>
@@ -23,22 +25,28 @@ export const statusLabel = (status: string) =>
       nao_realizado: "Não realizado",
     }) as Record<string, string>
   )[status] ?? status;
+/** Topo escuro de ponta a ponta: título da tela e o que ela tem de principal. */
 export function Heading({
   title,
   description,
   action,
+  children,
 }: {
   title: string;
   description?: ReactNode;
   action?: ReactNode;
+  children?: ReactNode;
 }) {
   return (
-    <header className="page-heading">
-      <div>
-        <h1>{title}</h1>
-        {description && <p>{description}</p>}
+    <header className="stage">
+      <div className="stage-title">
+        <div>
+          <h1>{title}</h1>
+          {description && <p>{description}</p>}
+        </div>
+        {action}
       </div>
-      {action}
+      {children}
     </header>
   );
 }

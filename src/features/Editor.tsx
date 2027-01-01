@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import { GripVertical, Trash2, ArrowUp, ArrowDown, Save } from "lucide-react";
 import { useApp } from "../app/context";
-import { Heading, Empty, Field } from "../components/ui";
+import { Heading, Empty, Field, capital } from "../components/ui";
 import {
   muscleGroups,
   type WorkoutPlan,
@@ -259,7 +259,7 @@ function EditorForm({ studentId, name }: { studentId: string; name: string }) {
                     })
                   }
                 >
-                  {g}
+                  {capital(g)}
                 </button>
               ))}
             </div>
