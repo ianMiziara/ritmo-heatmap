@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Navigate } from "react-router-dom";
-import { Activity } from "lucide-react";
 import { useApp } from "../app/context";
 import { Field } from "../components/ui";
 export function Login() {
@@ -13,31 +12,12 @@ export function Login() {
   return (
     <div className="login">
       <section className="login-story">
-        <div className="brand">
-          <Activity />
-          <b>ritmo®</b>
-        </div>
-        <div>
-          <div className="eyebrow">TREINO. CONSTÂNCIA. EVOLUÇÃO.</div>
-          <h1>
-            O seu próximo
-            <br />
-            passo começa
-            <br />
-            <em>aqui.</em>
-          </h1>
-          <p>
-            Seu treino na palma da mão.
-            <br />
-            Seu personal com você em cada conquista.
-          </p>
-        </div>
-        <span>MENOS DISTRAÇÃO. MAIS MOVIMENTO.</span>
+        <span className="brand">Ritmo</span>
+        <p>Seu treino, suas cargas e sua semana no mesmo lugar.</p>
       </section>
       <section className="login-form">
-        <div className="eyebrow">BEM-VINDO AO RITMO</div>
-        <h2>Vamos treinar?</h2>
-        <p>Acesse seu espaço e continue de onde parou.</p>
+        <h1>Vamos treinar?</h1>
+        <p>Entre para ver o treino de hoje.</p>
         <form
           onSubmit={async (e) => {
             e.preventDefault();
@@ -76,15 +56,20 @@ export function Login() {
             </p>
           )}
           <button className="primary full" disabled={busy}>
-            {busy ? "Entrando…" : "Entrar no meu espaço"}
+            {busy ? "Entrando…" : "Entrar"}
           </button>
         </form>
         <div className="demo">
-          <b>Experimente o MVP</b>
-          <p>Contas demonstrativas · senha: treino123</p>
+          <b>Contas de demonstração</b>
+          <p>A senha é treino123.</p>
           <div className="row">
-            <button onClick={() => setEmail("ian@ritmo.app")}>Sou aluno</button>
-            <button onClick={() => setEmail("personal@ritmo.app")}>
+            <button type="button" onClick={() => setEmail("ian@ritmo.app")}>
+              Sou aluno
+            </button>
+            <button
+              type="button"
+              onClick={() => setEmail("personal@ritmo.app")}
+            >
               Sou personal
             </button>
           </div>

@@ -49,3 +49,26 @@ export function executionStatus(
     ? "parcial"
     : "concluido";
 }
+/** Carga vezes repetições de todas as séries anotadas, em kg. */
+export const volume = (logs: WorkoutLog[]) =>
+  completed(logs)
+    .flatMap((l) => l.exerciseLogs)
+    .filter((e) => !e.skipped)
+    .flatMap((e) => e.sets ?? [])
+    .reduce((sum, s) => sum + (s?.load ?? 0) * (s?.reps ?? 0), 0);
+/** Estimativa: 45 s por série, mais os descansos e o cardio. */
+export const estimatedMinutes = (day: WorkoutDay) =>
+  Math.max(
+    5,
+    Math.round(
+      (day.exercises.reduce(
+        (sum, e) => sum + e.sets * (45 + (e.restSeconds ?? 60)),
+        0,
+      ) /
+        60 +
+        (day.cardio?.minutes ?? 0)) /
+        5,
+    ) * 5,
+  );
+export const workoutOf = (plans: WorkoutPlan[], log: WorkoutLog) =>
+  plans.find((p) => p.id === log.planId)?.days.find((d) => d.id === log.dayId);

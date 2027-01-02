@@ -1,13 +1,17 @@
 import { useState } from "react";
-import {
-  format,
-  startOfMonth,
-  endOfMonth,
-  eachDayOfInterval,
-  getDay,
-} from "date-fns";
+import { useSearchParams } from "react-router-dom";
+import { format } from "date-fns";
+import { MonthCalendar } from "../components/MonthCalendar";
 import { useApp } from "../app/context";
-import { Heading, Badge, Empty, dateLabel, Field } from "../components/ui";
+import {
+  Heading,
+  Badge,
+  Empty,
+  capital,
+  monthLabel,
+  plural,
+  shortDate,
+} from "../components/ui";
 import { repositories as repo } from "../data/local";
 export function History({
   studentId,
@@ -17,105 +21,103 @@ export function History({
   embedded?: boolean;
 }) {
   const { user, data, perform } = useApp();
-  const [month, setMonth] = useState(format(new Date(), "yyyy-MM"));
-  const [selected, setSelected] = useState("");
+  const [params] = useSearchParams();
+  const linked = /^\d{4}-\d{2}-\d{2}$/.test(params.get("dia") ?? "")
+    ? params.get("dia")!
+    : "";
   const id = studentId ?? user!.id;
-  const logs = data.logs.filter(
-    (l) => l.studentId === id && l.date.startsWith(month),
+  const all = data.logs.filter((l) => l.studentId === id);
+  const latest = all[0]?.date.slice(0, 7);
+  const thisMonth = format(new Date(), "yyyy-MM");
+  const [month, setMonth] = useState(linked.slice(0, 7) || latest || thisMonth);
+  const [selected, setSelected] = useState(linked);
+  const logs = all.filter((l) => l.date.startsWith(month));
+  const shown = logs.filter((l) => !selected || l.date === selected);
+  const show = (next: string) => {
+    setMonth(next);
+    setSelected("");
+  };
+  const trained = all.filter((l) => l.status !== "nao_realizado").length;
+  const calendar = (
+    <MonthCalendar
+      logs={logs}
+      plans={data.plans}
+      month={month}
+      selected={selected}
+      onMonth={show}
+      onSelect={setSelected}
+    />
   );
-  const date = new Date(`${month}-01T12:00:00`);
-  const days = eachDayOfInterval({
-    start: startOfMonth(date),
-    end: endOfMonth(date),
-  });
   return (
-    <>
-      {!embedded && (
+    <div className={embedded ? "" : "history"}>
+      {embedded ? (
+        <section className="card">{calendar}</section>
+      ) : (
         <Heading
-          title="Seu histórico"
-          description="Olhe para trás e veja o quanto você já fez."
-        />
+          title={plural(trained, "treino", "treinos")}
+          description="Toque em um dia para ver só aquele treino."
+        >
+          <div className="card">{calendar}</div>
+        </Heading>
       )}
-      <section className="card">
-        <div className="section-title">
-          <h2>Calendário de treinos</h2>
-          <Field label="Mês">
-            <input
-              type="month"
-              required
-              value={month}
-              onChange={(e) => {
-                if (e.target.value) {
-                  setMonth(e.target.value);
-                  setSelected("");
-                }
-              }}
-            />
-          </Field>
-        </div>
-        <div className="calendar">
-          {["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"].map((d) => (
-            <small key={d}>{d}</small>
-          ))}
-          {Array.from({ length: (getDay(days[0]) + 6) % 7 }, (_, i) => (
-            <span key={`blank-${i}`} />
-          ))}
-          {days.map((d) => {
-            const key = format(d, "yyyy-MM-dd");
-            const logsDay = logs.filter((l) => l.date === key);
-            const status = logsDay.some((l) => l.status === "concluido")
-              ? "concluido"
-              : logsDay[0]?.status;
-            return (
-              <button
-                key={key}
-                className={`${status ?? ""} ${selected === key ? "selected" : ""}`}
-                onClick={() => setSelected(selected === key ? "" : key)}
-                aria-label={`${dateLabel(key)}: ${status ?? "sem registro"}`}
-              >
-                {format(d, "d")}
-              </button>
-            );
-          })}
-        </div>
-        <div className="legend">
-          <Badge status="concluido" />
-          <Badge status="parcial" />
-          <Badge status="nao_realizado" />
-          <small>Sem cor: sem registro, não indica falta.</small>
-        </div>
-      </section>
-      {selected && (
-        <button onClick={() => setSelected("")}>Mostrar o mês inteiro</button>
-      )}
-      {!logs.length && (
-        <Empty>Seus treinos aparecerão aqui depois de registrados.</Empty>
-      )}
-      {logs
-        .filter((l) => !selected || l.date === selected)
-        .map((log) => {
+      <div className="logs">
+        {selected && (
+          <button className="show-month" onClick={() => setSelected("")}>
+            Mostrar o mês inteiro
+          </button>
+        )}
+        {!logs.length && (
+          <Empty
+            title={`Nenhum treino em ${monthLabel(month)}`}
+            action={
+              latest &&
+              latest !== month && (
+                <button onClick={() => show(latest)}>
+                  Ver {monthLabel(latest)}
+                </button>
+              )
+            }
+          >
+            {latest
+              ? "O último registro está em outro mês."
+              : "Os treinos concluídos aparecem aqui."}
+          </Empty>
+        )}
+        {shown.map((log) => {
           const plan = data.plans.find((p) => p.id === log.planId);
           const day = plan?.days.find((d) => d.id === log.dayId);
           return (
-            <section className="card" key={log.id}>
-              <div className="section-title">
+            <section className="card log" key={log.id}>
+              <div className="log-head">
+                <span className={`tile ${log.status}`}>
+                  {day?.label ?? "–"}
+                </span>
                 <div>
-                  <small>{dateLabel(log.date)}</small>
-                  <h3>Treino {day?.label ?? "arquivado"}</h3>
+                  <h3>{capital(shortDate(log.date))}</h3>
+                  <small>
+                    {day?.muscleGroups.join(", ") || "Treino arquivado"}
+                  </small>
                 </div>
                 <Badge status={log.status} />
               </div>
               <p>
-                {log.exerciseLogs.filter((e) => !e.skipped).length} exercícios
-                feitos · Cardio:{" "}
-                {log.cardioDone
-                  ? `${log.cardioMinutes ?? 0} min`
-                  : "não realizado"}
-                {log.effort ? ` · Esforço ${log.effort}/5` : ""}
+                {[
+                  plural(
+                    log.exerciseLogs.filter((e) => !e.skipped).length,
+                    "exercício feito",
+                    "exercícios feitos",
+                  ),
+                  log.cardioDone
+                    ? `${log.cardioMinutes ?? 0} min de cardio`
+                    : "sem cardio",
+                  log.effort && `esforço ${log.effort}/5`,
+                ]
+                  .filter(Boolean)
+                  .join(", ")}
               </p>
               {!!log.exerciseLogs.length && (
                 <details className="log-details">
-                  <summary>Ver exercícios e séries registradas</summary>
+                  <summary>Ver exercícios e cargas</summary>
                   {log.exerciseLogs.map((entry) => {
                     const planned = day?.exercises.find(
                       (p) => p.id === entry.plannedExerciseId,
@@ -133,21 +135,23 @@ export function History({
                           <span
                             className={
                               entry.skipped
-                                ? "badge parcial"
+                                ? "badge skipped"
                                 : "badge concluido"
                             }
                           >
                             {entry.skipped ? "Pulado" : "Feito"}
                           </span>
                         </div>
-                        {entry.sets?.map(
-                          (set, index) =>
-                            set && (
-                              <p key={index}>
-                                Série {index + 1}: {set.reps ?? "—"} reps ·{" "}
-                                {set.load ?? "—"} kg
-                              </p>
-                            ),
+                        {entry.sets?.some(
+                          (s) => s?.load !== undefined || s?.reps !== undefined,
+                        ) && (
+                          <p className="set-list">
+                            {entry.sets.map((set, index) => (
+                              <span key={index}>
+                                {set?.reps ?? "–"} × {set?.load ?? "–"} kg
+                              </span>
+                            ))}
+                          </p>
                         )}
                         {entry.note && <blockquote>{entry.note}</blockquote>}
                       </div>
@@ -156,7 +160,7 @@ export function History({
                 </details>
               )}
               {log.studentNote && <blockquote>{log.studentNote}</blockquote>}
-              {log.trainerComment && (
+              {log.trainerComment && user!.role === "aluno" && (
                 <div className="comment">
                   <b>Seu personal comentou</b>
                   <p>{log.trainerComment}</p>
@@ -164,7 +168,7 @@ export function History({
               )}
               {user!.role === "personal" && (
                 <form
-                  className="row"
+                  className="row comment-form"
                   onSubmit={(e) => {
                     e.preventDefault();
                     const form = new FormData(e.currentTarget);
@@ -185,12 +189,15 @@ export function History({
                     placeholder="Deixe uma orientação…"
                     required
                   />
-                  <button>Salvar comentário</button>
+                  <button>
+                    {log.trainerComment ? "Atualizar" : "Comentar"}
+                  </button>
                 </form>
               )}
             </section>
           );
         })}
-    </>
+      </div>
+    </div>
   );
 }

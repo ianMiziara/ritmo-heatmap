@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
-import { Timer, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { remainingSeconds } from "../domain/validation";
+import { signalRestEnd } from "./restSignal";
+export const clock = (seconds: number) =>
+  `${Math.floor(seconds / 60)}:${(seconds % 60).toString().padStart(2, "0")}`;
 export function RestTimer({
   until,
   onChange,
@@ -9,40 +11,50 @@ export function RestTimer({
   onChange: (deadline: number) => void;
 }) {
   const [now, setNow] = useState(Date.now());
+  const total = useRef(1);
   useEffect(() => {
     setNow(Date.now());
-    if (!until) return;
-    const timer = setInterval(() => setNow(Date.now()), 250);
+    if (until <= Date.now()) {
+      total.current = 1;
+      return;
+    }
+    const timer = setInterval(() => {
+      setNow(Date.now());
+      if (Date.now() >= until) {
+        clearInterval(timer);
+        signalRestEnd();
+      }
+    }, 250);
     return () => clearInterval(timer);
   }, [until]);
-  if (!until) return null;
   const seconds = remainingSeconds(until, now);
+  if (!seconds) return null;
+  // O maior tempo visto é o tamanho da barra, mesmo depois de somar 15 s.
+  total.current = Math.max(total.current, seconds);
   return (
     <aside className="rest-timer" aria-label="Cronômetro de descanso">
-      <Timer size={23} />
-      <div>
-        <small>{seconds ? "Tempo de descanso" : "Descanso concluído"}</small>
-        <strong role="timer" aria-label={`${seconds} segundos restantes`}>
-          {Math.floor(seconds / 60)
-            .toString()
-            .padStart(2, "0")}
-          :{(seconds % 60).toString().padStart(2, "0")}
-        </strong>
-        {!seconds && <span role="status">Pronto para a próxima série.</span>}
+      <div className="rest-track">
+        <i style={{ transform: `scaleX(${seconds / total.current})` }} />
       </div>
       <button
         type="button"
-        onClick={() => onChange(Math.max(until, Date.now()) + 30000)}
+        aria-label="Tirar 15 segundos"
+        onClick={() => onChange(Math.max(Date.now(), until - 15000))}
       >
-        +30s
+        −15
       </button>
+      <strong role="timer" aria-label={`${seconds} segundos de descanso`}>
+        {clock(seconds)}
+      </strong>
       <button
         type="button"
-        className="icon-button"
-        aria-label="Fechar cronômetro"
-        onClick={() => onChange(0)}
+        aria-label="Somar 15 segundos"
+        onClick={() => onChange(until + 15000)}
       >
-        <X size={20} />
+        +15
+      </button>
+      <button type="button" onClick={() => onChange(0)}>
+        Pular
       </button>
     </aside>
   );

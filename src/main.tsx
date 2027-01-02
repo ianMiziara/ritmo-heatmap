@@ -11,15 +11,11 @@ import { PwaUpdate } from "./components/PwaUpdate";
 import { ScrollToTop } from "./components/ScrollToTop";
 import { Provider, useApp } from "./app/context";
 import { Layout } from "./app/Layout";
+import { Profile } from "./features/Profile";
 import { Login } from "./features/Login";
 import { Today, Execution } from "./features/student";
 import { History } from "./features/History";
-import {
-  Dashboard,
-  Students,
-  StudentDetail,
-  Library,
-} from "./features/personal";
+import { Dashboard, StudentDetail, Library } from "./features/personal";
 import { Editor } from "./features/Editor";
 const ReportsPage = React.lazy(() =>
   import("./features/Reports").then((module) => ({ default: module.Reports })),
@@ -34,10 +30,14 @@ function Reports() {
   );
 }
 import { Progress } from "./features/Progress";
+import "@fontsource-variable/inter/index.css";
+import "@fontsource/barlow-condensed/700.css";
+import "./app/install";
 import "./styles.css";
+import { preferences } from "./data/local";
 function Guard({ role }: { role: "personal" | "aluno" }) {
   const { user, loading } = useApp();
-  if (loading) return <div className="skeleton">Preparando seu espaço…</div>;
+  if (loading) return <div className="skeleton">Carregando…</div>;
   if (!user) return <Navigate to="/login" replace />;
   return user.role === role ? (
     <Outlet />
@@ -60,12 +60,16 @@ function App() {
               <Route path="historico" element={<History />} />
               <Route path="progresso" element={<Progress />} />
               <Route path="relatorio" element={<Reports />} />
+              <Route path="perfil" element={<Profile />} />
             </Route>
           </Route>
           <Route element={<Guard role="personal" />}>
             <Route path="/personal" element={<Layout />}>
               <Route index element={<Dashboard />} />
-              <Route path="alunos" element={<Students />} />
+              <Route
+                path="alunos"
+                element={<Navigate to="/personal" replace />}
+              />
               <Route path="alunos/:studentId" element={<StudentDetail />} />
               <Route path="alunos/:studentId/treino" element={<Editor />} />
               <Route
@@ -74,6 +78,7 @@ function App() {
               />
               <Route path="biblioteca" element={<Library />} />
               <Route path="relatorios" element={<Reports />} />
+              <Route path="perfil" element={<Profile />} />
             </Route>
           </Route>
           <Route path="*" element={<Navigate to="/login" replace />} />
@@ -82,6 +87,7 @@ function App() {
     </BrowserRouter>
   );
 }
+document.documentElement.dataset.theme = preferences.theme();
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <App />

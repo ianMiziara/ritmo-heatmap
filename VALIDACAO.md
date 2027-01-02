@@ -1,3 +1,12 @@
+# Validação da versão 1.2 — 01/01/2027
+
+- TypeScript, build de produção e PWA: aprovados. 33 testes em 6 arquivos: aprovados.
+- No navegador (Chromium, 390 px com toque): série marcada com carga digitada e com a sugerida, desmarcada, retomada após recarga, exercício feito sem anotar, pulado, conclusão como parcial, recado do aluno, resposta do personal, busca sem acento, edição de exercício, edição e publicação de treino, dois check-ins com foto e comparação.
+- Visual Noite: o percurso foi repetido na tabela de séries, com série a mais, descanso com +15 e pular, retomada após recarga, registro parcial e recado respondido pelo personal.
+- Telas do aluno e do personal sem rolagem horizontal em 320 e 390 px. Temas claro e escuro conferidos por captura.
+- Não verificado: aparelho físico, Safari/iOS, e o som e a vibração do fim do descanso.
+
+---
 # Validação da versão 1.1 — 22/11/2026
 
 - TypeScript, incluindo verificação de imports não utilizados: aprovado.

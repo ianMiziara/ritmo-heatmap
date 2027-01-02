@@ -12,8 +12,8 @@ export default defineConfig({
         short_name: "Ritmo",
         description: "Seu treino, sua evolução.",
         lang: "pt-BR",
-        theme_color: "#c9f269",
-        background_color: "#101813",
+        theme_color: "#0f1013",
+        background_color: "#0f1013",
         display: "standalone",
         start_url: "/",
         icons: [

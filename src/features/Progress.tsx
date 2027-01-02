@@ -4,7 +4,7 @@ import { useParams } from "react-router-dom";
 import { format } from "date-fns";
 import { Camera } from "lucide-react";
 import { useApp } from "../app/context";
-import { Heading, Empty, Field } from "../components/ui";
+import { Heading, Empty, Field, capital, monthLabel } from "../components/ui";
 import { repositories as repo } from "../data/local";
 import type { ProgressCheckin } from "../domain/models";
 type Angle = "front" | "side" | "back";
@@ -81,12 +81,11 @@ export function Progress() {
   return (
     <>
       <Heading
-        eyebrow="ALÉM DOS NÚMEROS"
-        title="Cada mês, uma nova versão."
+        title="Fotos e peso"
         description={
           user!.role === "personal"
-            ? `Progresso de ${student.name}`
-            : "Registre o processo. Reconheça sua evolução."
+            ? student.name
+            : "Um check-in por mês para comparar depois."
         }
       />
       {user!.role === "aluno" && (
@@ -119,10 +118,10 @@ export function Progress() {
           }}
         >
           <fieldset disabled={busy} className="execution-fieldset">
-            <h2>Seu check-in mensal</h2>
+            <h2>Check-in de {monthLabel(month)}</h2>
             <p>
-              Fotos são opcionais. Selecione um mês existente para atualizar
-              seus registros.
+              Preencha o que quiser. Fotos e peso são opcionais e ficam só neste
+              aparelho.
             </p>
             <div className="form-grid">
               <Field label="Mês">
@@ -131,7 +130,9 @@ export function Progress() {
                   required
                   max={format(new Date(), "yyyy-MM")}
                   value={month}
-                  onChange={(e) => setMonth(e.target.value)}
+                  onChange={(e) => {
+                    if (e.target.value) setMonth(e.target.value);
+                  }}
                 />
               </Field>
               <Field label="Peso (kg, opcional)">
@@ -161,6 +162,11 @@ export function Progress() {
                       label={labels[key]}
                     />
                   )}
+                  <span className="upload-action">
+                    {previews[key] || currentCheckin?.photos[key]
+                      ? "Trocar foto"
+                      : "Escolher foto"}
+                  </span>
                   <input
                     aria-label={`Foto ${labels[key]}`}
                     type="file"
@@ -168,6 +174,8 @@ export function Progress() {
                     onChange={(e) => {
                       const file = e.target.files?.[0];
                       if (file) setFiles((v) => ({ ...v, [key]: file }));
+                      // Permite escolher o mesmo arquivo de novo em outro mês.
+                      e.target.value = "";
                     }}
                   />
                 </label>
@@ -183,65 +191,64 @@ export function Progress() {
             <button className="primary" disabled={busy}>
               {busy ? "Comprimindo e salvando…" : "Salvar check-in"}
             </button>
-            <p className="muted">
-              Fotos comprimidas e armazenadas apenas neste navegador.
-            </p>
           </fieldset>
         </form>
       )}
       {checkins.length ? (
         <>
-          <section className="card">
-            <div className="section-title">
-              <h2>Seu antes e agora</h2>
-              <select
-                aria-label="Ângulo das fotos"
-                value={angle}
-                onChange={(e) => setAngle(e.target.value as Angle)}
-              >
-                {Object.entries(labels).map(([key, label]) => (
-                  <option key={key} value={key}>
-                    {label}
-                  </option>
+          {checkins.length > 1 && (
+            <section className="card">
+              <div className="section-title">
+                <h2>Antes e depois</h2>
+                <select
+                  aria-label="Ângulo das fotos"
+                  value={angle}
+                  onChange={(e) => setAngle(e.target.value as Angle)}
+                >
+                  {Object.entries(labels).map(([key, label]) => (
+                    <option key={key} value={key}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="compare">
+                {[
+                  { value: first, set: setLeft },
+                  { value: last, set: setRight },
+                ].map(({ value, set }, i) => (
+                  <div key={i}>
+                    <Field label={i === 0 ? "Antes" : "Depois"}>
+                      <select
+                        value={value?.id ?? ""}
+                        onChange={(e) => set(e.target.value)}
+                      >
+                        {checkins.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {monthLabel(c.month)}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                    <Photo
+                      url={value?.photos[angle]}
+                      label={`${labels[angle]}, ${value ? monthLabel(value.month) : ""}`}
+                    />
+                    <p>
+                      {value?.weight
+                        ? `${value.weight} kg`
+                        : "Peso não informado"}
+                    </p>
+                  </div>
                 ))}
-              </select>
-            </div>
-            <div className="compare">
-              {[
-                { value: first, set: setLeft },
-                { value: last, set: setRight },
-              ].map(({ value, set }, i) => (
-                <div key={i}>
-                  <Field label={i === 0 ? "Antes" : "Depois"}>
-                    <select
-                      value={value?.id ?? ""}
-                      onChange={(e) => set(e.target.value)}
-                    >
-                      {checkins.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.month}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-                  <Photo
-                    url={value?.photos[angle]}
-                    label={`${labels[angle]} · ${value?.month}`}
-                  />
-                  <p>
-                    {value?.weight
-                      ? `${value.weight} kg`
-                      : "Peso não informado"}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </section>
-          <h2>Galeria mensal</h2>
+              </div>
+            </section>
+          )}
+          <h2 className="section-heading">Todos os check-ins</h2>
           {checkins.map((c: ProgressCheckin) => (
             <section key={c.id} className="card">
               <div className="section-title">
-                <h3>{c.month}</h3>
+                <h3>{capital(monthLabel(c.month))}</h3>
                 <b>{c.weight ? `${c.weight} kg` : ""}</b>
               </div>
               <div className="photo-grid">
@@ -254,7 +261,10 @@ export function Progress() {
           ))}
         </>
       ) : (
-        <Empty>O primeiro check-in é o começo da sua linha do tempo.</Empty>
+        <Empty title="Nenhum check-in ainda">
+          Com dois meses registrados, a comparação de antes e depois aparece
+          aqui.
+        </Empty>
       )}
     </>
   );

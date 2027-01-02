@@ -2,6 +2,18 @@
 
 MVP de acompanhamento de treinos em português do Brasil. React + TypeScript + Vite, React Router, Context, componentes próprios, Recharts, date-fns e vite-plugin-pwa. Dados de domínio em localStorage; fotos JPEG em IndexedDB via idb. Sem backend.
 
+## Evolução de 01/01/2027 (v1.2)
+
+- Visual Noite: fundo escuro, laranja e números em Barlow Condensed. As cores são variáveis em `src/styles.css`; o tema claro fica em Perfil.
+- Navegação: quatro abas fixas embaixo no celular e à esquerda no computador. Perfil reúne conta, aparência, instalação e saída.
+- Hoje: treino do dia, semana em barras (altura pelo volume), última carga e volume da semana comparado ao mesmo ponto da semana anterior (`volume` em `src/domain/metrics.ts`).
+- Treino: cada exercício abre em uma tabela com a execução anterior, carga, repetições e um botão para marcar. Marcar a série grava os valores sugeridos ou digitados e inicia o descanso; a última conclui o exercício. Dá para somar séries além do plano, que entram no registro. Digitar sem marcar continua não concluindo nada.
+- Personal: painel e lista de alunos viraram uma tela só, com filtros Parados e Recados; `/personal/alunos` leva a ela.
+- A sugestão de cada série vem da última execução no mesmo plano. Em um plano novo, vale a carga definida pelo personal. Se a carga muda durante o treino, a série seguinte acompanha.
+- Fim do descanso avisa com vibração e som curto, quando o aparelho permite e o app está aberto.
+- Calendário mensal e sequência de semanas na meta (`src/domain/rhythm.ts`).
+- Fontes Inter e Barlow Condensed incluídas no app (funcionam offline) e tema escuro como padrão.
+
 ## Evolução de 22/11/2026
 
 - Rascunhos automáticos do editor e da execução, com retomada após sair ou recarregar.
@@ -55,7 +67,7 @@ As telas chamam repositórios, nunca localStorage/IndexedDB diretamente. Os repo
 
 ## Decisões do MVP
 
-1. Paleta esportiva: floresta `#173e2d`, lima `#c9f269` e superfícies claras. Tema escuro persistido. Componentes próprios e CSS responsivo; Tailwind/shadcn não são necessários para executar o projeto.
+1. Paleta esportiva: floresta `#173e2d`, lima `#c9f269` e superfícies claras. Tema segue o aparelho até o usuário escolher um. Componentes próprios e CSS responsivo; Tailwind/shadcn não são necessários para executar o projeto.
 2. Meta individual de 1 a 7 execuções por semana, de segunda a domingo (padrão: 3). O relatório compara concluídos/parciais com uma referência proporcional da meta atual dividida por 7, por dia selecionado, agregada por semana ou mês. Alterar a meta muda essa referência também nos períodos históricos. É uma referência de frequência, não uma agenda de sessões marcadas.
 3. Dias sem registros não viram faltas automaticamente. Vermelho representa apenas registros `nao_realizado` já existentes; a criação manual/agendada de faltas não faz parte do fluxo atual.
 4. A sequência avança após execução concluída ou parcial. Faltas não avançam. O aluno pode escolher outro dia.

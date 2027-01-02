@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import { GripVertical, Trash2, ArrowUp, ArrowDown, Save } from "lucide-react";
 import { useApp } from "../app/context";
-import { Heading, Empty, Field } from "../components/ui";
+import { Heading, Empty, Field, capital } from "../components/ui";
 import {
   muscleGroups,
   type WorkoutPlan,
@@ -93,24 +93,19 @@ function EditorForm({ studentId, name }: { studentId: string; name: string }) {
   return (
     <>
       <Heading
-        eyebrow={`PROGRAMA DE ${name.toUpperCase()}`}
-        title="Monte o próximo passo."
-        description="Organize os dias. Ajuste os detalhes. Faça o treino ser dele."
+        title={`Treino de ${name.split(" ")[0]}`}
+        description="O aluno só vê as mudanças depois que você salvar."
         action={
           <Link className="button" to={`/personal/alunos/${studentId}`}>
             Voltar
           </Link>
         }
       />
-      <div
-        className={`draft-status ${draft.error ? "error" : ""}`}
-        role="status"
-      >
-        {draft.error ||
-          (draft.saved
-            ? "Rascunho salvo neste dispositivo. O aluno só verá as alterações após salvar o treino."
-            : "Suas alterações serão salvas como rascunho automaticamente.")}
-      </div>
+      {draft.error && (
+        <div className="draft-status error" role="status">
+          {draft.error}
+        </div>
+      )}
       <form
         onSubmit={async (e) => {
           e.preventDefault();
@@ -158,10 +153,7 @@ function EditorForm({ studentId, name }: { studentId: string; name: string }) {
             </div>
           )}
           <section className="card">
-            <div className="step-title">
-              <span>01</span>
-              <h2>O programa</h2>
-            </div>
+            <h2>Programa</h2>
             <div className="form-grid">
               <Field label="Nome do treino">
                 <input
@@ -237,31 +229,28 @@ function EditorForm({ studentId, name }: { studentId: string; name: string }) {
               </Field>
             </div>
           </section>
-          <div className="editor-tabs">
+          <div className="day-tabs" role="group" aria-label="Dia do treino">
             {plan.days.map((d, i) => (
               <button
                 type="button"
-                className={active === i ? "active" : ""}
+                aria-pressed={active === i}
+                aria-label={`Treino ${d.label}`}
                 key={d.id}
                 onClick={() => setActive(i)}
               >
-                Treino {d.label}
+                <b>{d.label}</b>
                 <small>{d.exercises.length} exercícios</small>
               </button>
             ))}
           </div>
           <section className="card">
-            <div className="step-title">
-              <span>02</span>
-              <h2>Grupos musculares</h2>
-            </div>
+            <h2>Grupos musculares</h2>
             <div className="chips">
               {muscleGroups.map((g) => (
                 <button
                   type="button"
                   key={g}
                   aria-pressed={day.muscleGroups.includes(g)}
-                  className={day.muscleGroups.includes(g) ? "selected" : ""}
                   onClick={() =>
                     changeDay({
                       muscleGroups: day.muscleGroups.includes(g)
@@ -270,16 +259,13 @@ function EditorForm({ studentId, name }: { studentId: string; name: string }) {
                     })
                   }
                 >
-                  {g}
+                  {capital(g)}
                 </button>
               ))}
             </div>
           </section>
           <section className="card">
-            <div className="step-title">
-              <span>03</span>
-              <h2>Exercícios do dia {day.label}</h2>
-            </div>
+            <h2>Exercícios do dia {day.label}</h2>
             <p>Arraste para reordenar ou use as setas.</p>
             {day.exercises.map((ex, index) => (
               <div
@@ -438,10 +424,7 @@ function EditorForm({ studentId, name }: { studentId: string; name: string }) {
             <Link to="/personal/biblioteca">Criar exercício na biblioteca</Link>
           </section>
           <section className="card">
-            <div className="step-title">
-              <span>04</span>
-              <h2>Cardio</h2>
-            </div>
+            <h2>Cardio</h2>
             <label className="check-field">
               <input
                 type="checkbox"
@@ -505,7 +488,11 @@ function EditorForm({ studentId, name }: { studentId: string; name: string }) {
             )}
           </section>
           <div className="save-bar">
-            <span>As alterações serão aplicadas ao salvar.</span>
+            <span>
+              {draft.saved
+                ? "Rascunho salvo neste aparelho."
+                : "Nenhuma mudança ainda."}
+            </span>
             <button className="primary" disabled={busy}>
               <Save size={18} />
               {busy ? "Salvando…" : "Salvar treino"}
