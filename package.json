@@ -10,7 +10,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@fontsource-variable/archivo": "^6.0.3",
+    "@fontsource-variable/inter": "^6.0.3",
+    "@fontsource/barlow-condensed": "^6.0.3",
     "date-fns": "^4.1.0",
     "idb": "^8.0.0",
     "lucide-react": "^0.468.0",

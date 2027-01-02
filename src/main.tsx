@@ -11,6 +11,7 @@ import { PwaUpdate } from "./components/PwaUpdate";
 import { ScrollToTop } from "./components/ScrollToTop";
 import { Provider, useApp } from "./app/context";
 import { Layout } from "./app/Layout";
+import { Profile } from "./features/Profile";
 import { Login } from "./features/Login";
 import { Today, Execution } from "./features/student";
 import { History } from "./features/History";
@@ -29,7 +30,9 @@ function Reports() {
   );
 }
 import { Progress } from "./features/Progress";
-import "@fontsource-variable/archivo/wdth.css";
+import "@fontsource-variable/inter/index.css";
+import "@fontsource/barlow-condensed/700.css";
+import "./app/install";
 import "./styles.css";
 import { preferences } from "./data/local";
 function Guard({ role }: { role: "personal" | "aluno" }) {
@@ -57,6 +60,7 @@ function App() {
               <Route path="historico" element={<History />} />
               <Route path="progresso" element={<Progress />} />
               <Route path="relatorio" element={<Reports />} />
+              <Route path="perfil" element={<Profile />} />
             </Route>
           </Route>
           <Route element={<Guard role="personal" />}>
@@ -74,6 +78,7 @@ function App() {
               />
               <Route path="biblioteca" element={<Library />} />
               <Route path="relatorios" element={<Reports />} />
+              <Route path="perfil" element={<Profile />} />
             </Route>
           </Route>
           <Route path="*" element={<Navigate to="/login" replace />} />

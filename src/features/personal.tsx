@@ -2,22 +2,28 @@ import { weeklyGoal, inactivityThreshold } from "../domain/validation";
 import { StudentSettings } from "./StudentSettings";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowRight, Plus, Search, Pencil } from "lucide-react";
+import {
+  Camera,
+  ChartColumn,
+  Dumbbell,
+  Plus,
+  Search,
+  Pencil,
+} from "lucide-react";
 import { useApp } from "../app/context";
 import {
   Heading,
+  Stat,
   Empty,
   Field,
   capital,
-  Poster,
+  GoalDashes,
+  initials,
   plural,
   shortDate,
 } from "../components/ui";
-import { Disc, WeekBar } from "../components/Plates";
-import { workoutColor, workoutOf } from "../domain/plates";
-import { rhythmWeeks } from "../domain/rhythm";
 import { format, subDays } from "date-fns";
-import { weekCount, inactiveDays } from "../domain/metrics";
+import { weekCount, inactiveDays, workoutOf } from "../domain/metrics";
 import { repositories as repo } from "../data/local";
 import { muscleGroups, type Exercise } from "../domain/models";
 import { History } from "./History";
@@ -33,12 +39,11 @@ function useStudents() {
     .map((student) => {
       const logs = data.logs.filter((l) => l.studentId === student.id);
       const days = inactiveDays(logs);
-      const monday = rhythmWeeks(logs, 1)[0][0].date;
+
       return {
         student,
         logs,
         days,
-        week: logs.filter((l) => l.date >= monday),
         plan: data.plans.find((p) => p.studentId === student.id && p.active),
         attention: days === null || days >= inactivityThreshold(student),
       };
@@ -66,24 +71,60 @@ export function Dashboard() {
   const students = useStudents();
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
-  const found = students.filter((s) => matches(s.student.name, query));
-  const attention = students.filter((s) => s.attention).length;
+  const [filter, setFilter] = useState("Todos");
   const since = format(subDays(new Date(), 30), "yyyy-MM-dd");
+  const noteOf = (s: StudentSummary) =>
+    s.logs.find((l) => l.studentNote && !l.trainerComment && l.date >= since);
+  const attention = students.filter((s) => s.attention).length;
+  const notes = students.flatMap((s) => {
+    const log = noteOf(s);
+    return log ? [{ log, student: s.student }] : [];
+  });
+  const found = students.filter(
+    (s) =>
+      matches(s.student.name, query) &&
+      (filter === "Todos" ||
+        (filter === "Parados" ? s.attention : !!noteOf(s))),
+  );
   const recent = data.logs
     .filter((l) => l.status !== "nao_realizado")
     .slice(0, 6);
   return (
     <>
       <Heading
-        title={`${plural(weekCount(data.logs), "treino", "treinos")} na semana`}
-        description={`${
-          attention
-            ? `${plural(attention, "aluno precisa", "alunos precisam")} de você.`
-            : "Ninguém parado."
-        } A meta de todos soma ${students.reduce((sum, s) => sum + weeklyGoal(s.student), 0)}.`}
+        title="Seus alunos"
+        action={
+          <button
+            className="square"
+            aria-label="Novo aluno"
+            aria-expanded={adding}
+            onClick={() => setAdding(!adding)}
+          >
+            <Plus size={26} />
+          </button>
+        }
       >
+        <div className="stats">
+          <Stat
+            label={
+              weekCount(data.logs) === 1
+                ? "treino na semana"
+                : "treinos na semana"
+            }
+            value={weekCount(data.logs)}
+          />
+          <Stat
+            label={attention === 1 ? "aluno parado" : "alunos parados"}
+            value={attention}
+            alert={attention > 0}
+          />
+          <Stat
+            label={notes.length === 1 ? "recado novo" : "recados novos"}
+            value={notes.length}
+          />
+        </div>
         <div className="search">
-          <Search size={22} strokeWidth={3} />
+          <Search size={20} />
           <input
             aria-label="Buscar aluno"
             placeholder="Buscar aluno"
@@ -91,17 +132,21 @@ export function Dashboard() {
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
-        <button
-          className="primary"
-          aria-expanded={adding}
-          onClick={() => setAdding(!adding)}
-        >
-          <Plus size={20} strokeWidth={3} /> Novo aluno
-        </button>
+        <div className="chips" role="group" aria-label="Filtrar alunos">
+          {["Todos", "Parados", "Recados"].map((name) => (
+            <button
+              key={name}
+              aria-pressed={filter === name}
+              onClick={() => setFilter(name)}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
       </Heading>
       {adding && (
         <form
-          className="slab"
+          className="card"
           onSubmit={async (e) => {
             e.preventDefault();
             const fd = new FormData(e.currentTarget);
@@ -132,84 +177,90 @@ export function Dashboard() {
           <button className="primary">Cadastrar aluno</button>
         </form>
       )}
-      {found.map((summary) => {
-        const { student, logs, week, attention } = summary;
-        const note = logs.find(
-          (l) => l.studentNote && !l.trainerComment && l.date >= since,
-        );
-        return (
-          <article
-            className={`slab student ${attention ? "f-red" : ""}`}
-            key={student.id}
-          >
-            <div className="student-head">
-              <h2>
-                <Link to={`/personal/alunos/${student.id}`}>
-                  {student.name}
-                </Link>
-              </h2>
-              <b>
-                {weekCount(logs)} de {weeklyGoal(student)}
-              </b>
-            </div>
-            <WeekBar
-              logs={week}
-              plans={data.plans}
-              goal={weeklyGoal(student)}
-            />
-            <p>{lastSeen(summary)}</p>
-            {note && (
+      <div className="columns">
+        <div>
+          {found.map((summary) => {
+            const { student, logs, attention } = summary;
+            const done = weekCount(logs);
+            const goal = weeklyGoal(student);
+            return (
               <Link
-                className="student-note"
-                to={`/personal/alunos/${student.id}?dia=${note.date}#historico`}
+                className={`card student ${attention ? "attention" : ""}`}
+                key={student.id}
+                to={`/personal/alunos/${student.id}`}
               >
-                <q>{note.studentNote}</q> <b>Responder</b>
+                <span className="tile">{initials(student.name)}</span>
+                <div>
+                  <b>{student.name}</b>
+                  <p>{lastSeen(summary)}</p>
+                </div>
+                <div className="student-goal">
+                  <strong aria-label={`${done} de ${goal} na semana`}>
+                    {done}
+                    <span>/{goal}</span>
+                  </strong>
+                  <GoalDashes done={done} goal={goal} />
+                </div>
               </Link>
-            )}
-          </article>
-        );
-      })}
-      {!found.length && (
-        <Empty>
-          {students.length
-            ? `Nenhum aluno com “${query}” no nome.`
-            : "Cadastre o primeiro aluno para montar o treino."}
-        </Empty>
-      )}
-      {!!recent.length && !query && (
-        <section>
-          <h2 className="slab-title">Últimos treinos</h2>
-          <div className="rows">
-            {recent.map((log) => {
-              const label = workoutOf(data.plans, log)?.label;
-              return (
-                <Link
-                  className="recent"
-                  key={log.id}
-                  to={`/personal/alunos/${log.studentId}?dia=${log.date}#historico`}
-                >
-                  <Disc
-                    color={workoutColor(label)}
-                    size={60}
-                    className={log.status}
+            );
+          })}
+          {!found.length && (
+            <Empty>
+              {!students.length
+                ? "Cadastre o primeiro aluno para montar o treino."
+                : query
+                  ? `Nenhum aluno com “${query}” no nome.`
+                  : filter === "Parados"
+                    ? "Ninguém parado. Todos treinaram dentro do prazo."
+                    : "Nenhum recado esperando resposta."}
+            </Empty>
+          )}
+        </div>
+        <div>
+          {notes.map(({ log, student }) => (
+            <section className="card note" key={log.id}>
+              <div className="card-head">
+                <h2>Recado de {student.name.split(" ")[0]}</h2>
+                <small>{shortDate(log.date)}</small>
+              </div>
+              <p>{log.studentNote}</p>
+              <Link
+                className="button full"
+                to={`/personal/alunos/${student.id}?dia=${log.date}#historico`}
+              >
+                Responder
+              </Link>
+            </section>
+          ))}
+          {!!recent.length && (
+            <section className="card">
+              <h2>Últimos treinos</h2>
+              <div className="lines">
+                {recent.map((log) => (
+                  <Link
+                    className="recent"
+                    key={log.id}
+                    to={`/personal/alunos/${log.studentId}?dia=${log.date}#historico`}
                   >
-                    {label ?? "–"}
-                  </Disc>
-                  <div>
-                    <b>
-                      {data.users.find((u) => u.id === log.studentId)?.name}
-                    </b>
-                    <p>
-                      {capital(shortDate(log.date))}
-                      {log.status === "parcial" && ", parcial"}
-                    </p>
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
-        </section>
-      )}
+                    <span className={`tile ${log.status}`}>
+                      {workoutOf(data.plans, log)?.label ?? "–"}
+                    </span>
+                    <div>
+                      <b>
+                        {data.users.find((u) => u.id === log.studentId)?.name}
+                      </b>
+                      <p>
+                        {capital(shortDate(log.date))}
+                        {log.status === "parcial" && ", parcial"}
+                      </p>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+      </div>
     </>
   );
 }
@@ -218,48 +269,51 @@ export function StudentDetail() {
   const { data } = useApp();
   const summary = useStudents().find((s) => s.student.id === studentId);
   if (!summary) return <Empty>Aluno não encontrado.</Empty>;
-  const { student: s, plan, week, attention, logs } = summary;
+  const { student: s, plan, attention, logs } = summary;
   return (
     <>
       <Heading
-        color={attention ? "red" : "sky"}
         title={s.name}
-        description={`${lastSeen(summary)}. ${weekCount(logs)} de ${weeklyGoal(s)} nesta semana.`}
+        description={
+          <>
+            <span className={attention ? "accent" : ""}>
+              {lastSeen(summary)}
+            </span>
+            . {weekCount(logs)} de {weeklyGoal(s)} nesta semana.
+          </>
+        }
       >
-        <WeekBar logs={week} plans={data.plans} goal={weeklyGoal(s)} />
-        <Link className="go f-black" to="treino">
-          <i>
-            <ArrowRight size={34} strokeWidth={3.5} />
-          </i>
-          {plan ? "Editar treino" : "Criar treino"}
-        </Link>
-        <div className="row">
+        <div className="actions">
+          <Link className="primary" to="treino">
+            <Dumbbell size={20} />
+            {plan ? "Editar treino" : "Criar treino"}
+          </Link>
           <Link className="button" to="progresso">
-            Fotos e peso
+            <Camera size={19} /> Fotos e peso
           </Link>
           <Link className="button" to={`/personal/relatorios?aluno=${s.id}`}>
-            Evolução
+            <ChartColumn size={19} /> Relatório
           </Link>
         </div>
       </Heading>
-      <section>
-        <h2 className="slab-title">{plan?.name ?? "Sem treino publicado"}</h2>
-        <div className="rows">
-          {plan?.days.map((d) => (
-            <div key={d.id}>
-              <Disc color={workoutColor(d.label)} size={76}>
-                {d.label}
-              </Disc>
-              <div>
-                <b>{capital(d.muscleGroups.join(", ")) || "Personalizado"}</b>
-                <p>
-                  {plural(d.exercises.length, "exercício", "exercícios")}
-                  {d.cardio && ` e ${d.cardio.minutes ?? 20} min de cardio`}
-                </p>
+      <section className="card">
+        <h2>{plan?.name ?? "Sem treino publicado"}</h2>
+        {!!plan && (
+          <div className="lines">
+            {plan.days.map((d) => (
+              <div className="recent" key={d.id}>
+                <span className="tile">{d.label}</span>
+                <div>
+                  <b>{capital(d.muscleGroups.join(", ")) || "Personalizado"}</b>
+                  <p>
+                    {plural(d.exercises.length, "exercício", "exercícios")}
+                    {d.cardio && ` e ${d.cardio.minutes ?? 20} min de cardio`}
+                  </p>
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </section>
       <div id="historico">
         <History studentId={s.id} embedded />
@@ -290,12 +344,12 @@ export function Library() {
   return (
     <>
       <Heading
-        color="blue"
-        title={plural(data.exercises.length, "exercício", "exercícios")}
-        description="Toque em um exercício para mudar o nome, o vídeo ou a orientação."
+        title="Exercícios"
+        description={`${data.exercises.length} na biblioteca. Toque em um para editar.`}
         action={
           <button
-            className="primary"
+            className="square"
+            aria-label="Novo exercício"
             onClick={() =>
               setEditing({
                 id: crypto.randomUUID(),
@@ -304,12 +358,12 @@ export function Library() {
               })
             }
           >
-            <Plus size={20} strokeWidth={3} /> Novo exercício
+            <Plus size={26} />
           </button>
         }
       >
         <div className="search">
-          <Search size={22} strokeWidth={3} />
+          <Search size={20} />
           <input
             aria-label="Buscar exercício"
             placeholder="Buscar exercício"
@@ -322,7 +376,6 @@ export function Library() {
             <button
               key={g}
               aria-pressed={group === g}
-              className={group === g ? "selected" : ""}
               onClick={() => setGroup(g)}
             >
               {capital(g) || "Todos"}
@@ -332,7 +385,7 @@ export function Library() {
       </Heading>
       {editing && (
         <form
-          className="slab"
+          className="card"
           onSubmit={async (e) => {
             e.preventDefault();
             if (await perform(() => repo.exercises.save(editing)))
@@ -394,32 +447,32 @@ export function Library() {
       {!groups.length && (
         <Empty>Nenhum exercício encontrado com esse filtro.</Empty>
       )}
-      {groups.map(({ name, items }) => (
-        <section key={name}>
-          <div className="library-head">
-            <Poster as="h2">{capital(name)}</Poster>
-          </div>
-          <div className="rows">
-            {items.map((e) => (
-              <button
-                className="library-row"
-                key={e.id}
-                aria-label={`Editar ${e.name}`}
-                onClick={() => {
-                  setEditing(e);
-                  window.scrollTo({ top: 0, behavior: "smooth" });
-                }}
-              >
-                <span>
-                  <b>{e.name}</b>
-                  {e.notes && <small>{e.notes}</small>}
-                </span>
-                <Pencil size={20} strokeWidth={2.5} />
-              </button>
-            ))}
-          </div>
-        </section>
-      ))}
+      <div className="library">
+        {groups.map(({ name, items }) => (
+          <section className="card" key={name}>
+            <h2>{capital(name)}</h2>
+            <div className="lines">
+              {items.map((e) => (
+                <button
+                  className="library-row"
+                  key={e.id}
+                  aria-label={`Editar ${e.name}`}
+                  onClick={() => {
+                    setEditing(e);
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                >
+                  <span>
+                    <b>{e.name}</b>
+                    {e.notes && <small>{e.notes}</small>}
+                  </span>
+                  <Pencil size={18} />
+                </button>
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
     </>
   );
 }

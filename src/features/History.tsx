@@ -2,8 +2,6 @@ import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { format } from "date-fns";
 import { MonthCalendar } from "../components/MonthCalendar";
-import { Disc } from "../components/Plates";
-import { workoutColor } from "../domain/plates";
 import { useApp } from "../app/context";
 import {
   Heading,
@@ -51,16 +49,15 @@ export function History({
     />
   );
   return (
-    <>
+    <div className={embedded ? "" : "history"}>
       {embedded ? (
-        <section className="slab">{calendar}</section>
+        <section className="card">{calendar}</section>
       ) : (
         <Heading
-          color="black"
           title={plural(trained, "treino", "treinos")}
-          description="Cada anilha é um dia. A cor é do treino que você fez."
+          description="Toque em um dia para ver só aquele treino."
         >
-          {calendar}
+          <div className="card">{calendar}</div>
         </Heading>
       )}
       <div className="logs">
@@ -90,15 +87,11 @@ export function History({
           const plan = data.plans.find((p) => p.id === log.planId);
           const day = plan?.days.find((d) => d.id === log.dayId);
           return (
-            <section className="slab log" key={log.id}>
+            <section className="card log" key={log.id}>
               <div className="log-head">
-                <Disc
-                  color={workoutColor(day?.label)}
-                  size={60}
-                  className={log.status}
-                >
+                <span className={`tile ${log.status}`}>
                   {day?.label ?? "–"}
-                </Disc>
+                </span>
                 <div>
                   <h3>{capital(shortDate(log.date))}</h3>
                   <small>
@@ -117,7 +110,7 @@ export function History({
                   log.cardioDone
                     ? `${log.cardioMinutes ?? 0} min de cardio`
                     : "sem cardio",
-                  log.effort && `esforço ${log.effort} de 5`,
+                  log.effort && `esforço ${log.effort}/5`,
                 ]
                   .filter(Boolean)
                   .join(", ")}
@@ -205,6 +198,6 @@ export function History({
           );
         })}
       </div>
-    </>
+    </div>
   );
 }

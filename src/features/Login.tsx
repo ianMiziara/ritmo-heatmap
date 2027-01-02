@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Navigate } from "react-router-dom";
-import { Disc } from "../components/Plates";
 import { useApp } from "../app/context";
 import { Field } from "../components/ui";
 export function Login() {
@@ -12,10 +11,9 @@ export function Login() {
   if (user) return <Navigate to={`/${user.role}`} replace />;
   return (
     <div className="login">
-      <section className="stage f-yellow login-story">
-        <Disc color="red" className="today-disc" />
-        <span className="login-brand">ritmo</span>
-        <p>Cada treino feito coloca uma anilha na barra da semana.</p>
+      <section className="login-story">
+        <span className="brand">Ritmo</span>
+        <p>Seu treino, suas cargas e sua semana no mesmo lugar.</p>
       </section>
       <section className="login-form">
         <h1>Vamos treinar?</h1>

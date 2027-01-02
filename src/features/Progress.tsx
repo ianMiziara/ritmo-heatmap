@@ -81,7 +81,6 @@ export function Progress() {
   return (
     <>
       <Heading
-        color="green"
         title="Fotos e peso"
         description={
           user!.role === "personal"
@@ -91,7 +90,7 @@ export function Progress() {
       />
       {user!.role === "aluno" && (
         <form
-          className="slab"
+          className="card"
           onSubmit={async (e) => {
             e.preventDefault();
             setBusy(true);
@@ -198,7 +197,7 @@ export function Progress() {
       {checkins.length ? (
         <>
           {checkins.length > 1 && (
-            <section className="slab">
+            <section className="card">
               <div className="section-title">
                 <h2>Antes e depois</h2>
                 <select
@@ -245,9 +244,9 @@ export function Progress() {
               </div>
             </section>
           )}
-          <h2 className="slab-title">Todos os check-ins</h2>
+          <h2 className="section-heading">Todos os check-ins</h2>
           {checkins.map((c: ProgressCheckin) => (
-            <section key={c.id} className="slab">
+            <section key={c.id} className="card">
               <div className="section-title">
                 <h3>{capital(monthLabel(c.month))}</h3>
                 <b>{c.weight ? `${c.weight} kg` : ""}</b>

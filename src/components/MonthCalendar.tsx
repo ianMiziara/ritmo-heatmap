@@ -8,10 +8,10 @@ import {
 } from "date-fns";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { WorkoutLog, WorkoutPlan } from "../domain/models";
-import { workoutColor, workoutOf } from "../domain/plates";
+import { workoutOf } from "../domain/metrics";
 import { dayStatus } from "../domain/rhythm";
 import { capital, dateLabel, monthLabel, statusLabel } from "./ui";
-/** Um mês de anilhas: a cor é do treino, o preenchimento é do resultado. */
+/** Um mês de treinos; o preenchimento mostra o resultado do dia. */
 export function MonthCalendar({
   logs,
   plans,
@@ -38,7 +38,7 @@ export function MonthCalendar({
           aria-label="Mês anterior"
           onClick={() => onMonth(format(addMonths(first, -1), "yyyy-MM"))}
         >
-          <ChevronLeft size={26} strokeWidth={3} />
+          <ChevronLeft size={26} />
         </button>
         <button
           className="icon-button"
@@ -46,7 +46,7 @@ export function MonthCalendar({
           disabled={month >= format(new Date(), "yyyy-MM")}
           onClick={() => onMonth(format(addMonths(first, 1), "yyyy-MM"))}
         >
-          <ChevronRight size={26} strokeWidth={3} />
+          <ChevronRight size={26} />
         </button>
       </div>
       <div className="calendar">
@@ -66,7 +66,7 @@ export function MonthCalendar({
           return (
             <button
               key={key}
-              className={`${status ? `disc p-${workoutColor(label)} ${status}` : ""} ${selected === key ? "selected" : ""}`}
+              className={`${status ? `day ${status}` : ""} ${selected === key ? "selected" : ""}`}
               aria-label={`${dateLabel(key)}: ${status ? `treino ${label ?? ""}, ${statusLabel(status).toLowerCase()}` : "sem registro"}`}
               aria-pressed={selected === key}
               disabled={!status}
@@ -80,7 +80,7 @@ export function MonthCalendar({
       <div className="legend">
         {(["concluido", "parcial", "nao_realizado"] as const).map((status) => (
           <span key={status}>
-            <i className={`disc p-blue ${status}`} />
+            <i className={`day ${status}`} />
             {statusLabel(status)}
           </span>
         ))}

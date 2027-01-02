@@ -4,16 +4,15 @@ MVP de acompanhamento de treinos em português do Brasil. React + TypeScript + V
 
 ## Evolução de 01/01/2027 (v1.2)
 
-- Visual "anilhas" em todas as telas: cada letra de treino tem a cor de uma anilha (`workoutColor` em `src/domain/plates.ts`), desenhada por `src/components/Plates.tsx`. Os campos de cor (`f-yellow`, `f-sky`…) redefinem as variáveis em `src/styles.css`.
-- Navegação: menu de tela cheia no celular. No computador, o painel de cor (`Heading`) fica fixo à esquerda e o conteúdo rola à direita.
-- Treino: barra carregada com as anilhas do peso, que entram e saem com um toque. O modo com barra de 20 kg é sugerido pelo nome do exercício, e a escolha fica salva no aparelho.
-- Personal: painel e lista de alunos viraram uma tela só; `/personal/alunos` leva a ela.
-- Treino: uma série por vez, com botões grandes de − e + para carga (2,5 kg) e repetições. Marcar a série grava a carga e as repetições sugeridas (ou digitadas) e inicia o descanso; a última série conclui o exercício. Digitar valores sem marcar continua não concluindo nada.
+- Visual Noite: fundo escuro, laranja e números em Barlow Condensed. As cores são variáveis em `src/styles.css`; o tema claro fica em Perfil.
+- Navegação: quatro abas fixas embaixo no celular e à esquerda no computador. Perfil reúne conta, aparência, instalação e saída.
+- Hoje: treino do dia, semana em barras (altura pelo volume), última carga e volume da semana comparado ao mesmo ponto da semana anterior (`volume` em `src/domain/metrics.ts`).
+- Treino: cada exercício abre em uma tabela com a execução anterior, carga, repetições e um botão para marcar. Marcar a série grava os valores sugeridos ou digitados e inicia o descanso; a última conclui o exercício. Dá para somar séries além do plano, que entram no registro. Digitar sem marcar continua não concluindo nada.
+- Personal: painel e lista de alunos viraram uma tela só, com filtros Parados e Recados; `/personal/alunos` leva a ela.
 - A sugestão de cada série vem da última execução no mesmo plano. Em um plano novo, vale a carga definida pelo personal. Se a carga muda durante o treino, a série seguinte acompanha.
 - Fim do descanso avisa com vibração e som curto, quando o aparelho permite e o app está aberto.
-- Semana como uma barra com uma anilha por treino, calendário mensal em anilhas e sequência de semanas na meta (`src/domain/rhythm.ts`).
-- Painel do personal: quem precisa de atenção primeiro, e treinos recentes com o recado do aluno.
-- Fonte Archivo incluída no app (funciona offline) e tema do aparelho como padrão.
+- Calendário mensal e sequência de semanas na meta (`src/domain/rhythm.ts`).
+- Fontes Inter e Barlow Condensed incluídas no app (funcionam offline) e tema escuro como padrão.
 
 ## Evolução de 22/11/2026
 

@@ -1,6 +1,7 @@
 import { weeklyGoal } from "../domain/validation";
 import { useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { Camera } from "lucide-react";
 import {
   format,
   subDays,
@@ -44,7 +45,7 @@ const tooltip = {
     color: "var(--ink)",
   },
   itemStyle: { color: "var(--ink)" },
-  cursor: { fill: "var(--soft)", stroke: "var(--line)" },
+  cursor: { fill: "var(--raised)", stroke: "var(--line)" },
 } as const;
 export function Reports() {
   const { user, data } = useApp();
@@ -58,7 +59,9 @@ export function Reports() {
     format(subDays(new Date(), 29), "yyyy-MM-dd"),
   );
   const [to, setTo] = useState(format(new Date(), "yyyy-MM-dd"));
-  const [exerciseId, setExerciseId] = useState(data.exercises[0]?.id ?? "");
+  const [exerciseId, setExerciseId] = useState(
+    params.get("exercicio") ?? data.exercises[0]?.id ?? "",
+  );
   const [grouping, setGrouping] = useState("week");
   const logs = data.logs.filter(
     (l) => l.studentId === id && l.date >= from && l.date <= to,
@@ -176,7 +179,16 @@ export function Reports() {
       : format(parseISO(`${key}-01`), "MMM yy", { locale: ptBR });
   return (
     <>
-      <Heading color="red" title="Evolução">
+      <Heading
+        title={user!.role === "personal" ? "Relatórios" : "Evolução"}
+        action={
+          user!.role === "aluno" && (
+            <Link className="button" to="/aluno/progresso">
+              <Camera size={19} /> Fotos e peso
+            </Link>
+          )
+        }
+      >
         <div className="filters">
           {user!.role === "personal" && (
             <Field label="Aluno">
@@ -208,7 +220,6 @@ export function Reports() {
                 <button
                   key={days}
                   aria-pressed={active}
-                  className={active ? "selected" : ""}
                   onClick={() => {
                     setFrom(start);
                     setTo(format(new Date(), "yyyy-MM-dd"));
@@ -286,7 +297,7 @@ export function Reports() {
           Escolha um período maior para ver os registros.
         </Empty>
       )}
-      <section className="slab">
+      <section className="card">
         <h2>Frequência {grouping === "week" ? "semanal" : "mensal"}</h2>
         <p>
           A linha mostra a meta de {goal} por semana, proporcional aos dias do
@@ -324,7 +335,7 @@ export function Reports() {
                   name="Concluídos"
                   stackId="treinos"
                   maxBarSize={44}
-                  fill="var(--chart)"
+                  fill="var(--orange)"
                   stroke="var(--card)"
                   strokeWidth={2}
                 />
@@ -333,7 +344,7 @@ export function Reports() {
                   name="Parciais"
                   stackId="treinos"
                   maxBarSize={44}
-                  fill="var(--chart-soft)"
+                  fill="var(--half)"
                   stroke="var(--card)"
                   strokeWidth={2}
                   radius={[4, 4, 0, 0]}
@@ -352,7 +363,7 @@ export function Reports() {
         )}
       </section>
       <div className="report-grid">
-        <section className="slab">
+        <section className="card">
           <div className="section-title">
             <h2>Evolução de carga</h2>
           </div>
@@ -392,7 +403,7 @@ export function Reports() {
                   <Line
                     dataKey="carga"
                     name="Carga (kg)"
-                    stroke="var(--chart)"
+                    stroke="var(--orange)"
                     strokeWidth={2}
                     dot={{ r: 4 }}
                   />
@@ -403,7 +414,7 @@ export function Reports() {
             <Empty>Registre cargas para visualizar a evolução.</Empty>
           )}
         </section>
-        <section className="slab">
+        <section className="card">
           <h2>Exercícios mais pulados</h2>
           <p>Quantidade de vezes no período selecionado.</p>
           {[...rank.entries()]

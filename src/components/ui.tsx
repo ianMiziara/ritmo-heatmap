@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
 export const dateLabel = (date: string) =>
@@ -19,45 +19,45 @@ export const statusLabel = (status: string) =>
       nao_realizado: "Não realizado",
     }) as Record<string, string>
   )[status] ?? status;
-export type FieldColor = "yellow" | "red" | "blue" | "green" | "black" | "sky";
-/** Título na maior largura que cabe sem quebrar palavras. */
-export function Poster({
-  as: Tag = "h1",
-  children,
-}: {
-  as?: "h1" | "h2" | "b";
-  children: string;
-}) {
-  const longest = Math.max(...children.split(/\s+/).map((w) => w.length), 7);
-  return (
-    <Tag className="poster" style={{ "--longest": longest } as CSSProperties}>
-      {children}
-    </Tag>
-  );
-}
-/** Painel de cor da tela: topo no celular, metade fixa no computador. */
+export const kg = (value: number) => value.toLocaleString("pt-BR");
+export const initials = (name: string) =>
+  name
+    .split(" ")
+    .map((part) => part[0])
+    .filter((_, i, all) => i === 0 || i === all.length - 1)
+    .join("");
 export function Heading({
   title,
   description,
   action,
-  color = "yellow",
   children,
 }: {
   title: string;
   description?: ReactNode;
   action?: ReactNode;
-  color?: FieldColor;
   children?: ReactNode;
 }) {
   return (
-    <header className={`stage f-${color}`}>
-      <div className="stage-title">
-        <Poster>{title}</Poster>
-        {description && <p>{description}</p>}
+    <header className="page-head">
+      <div className="page-title">
+        <div>
+          <h1>{title}</h1>
+          {description && <p>{description}</p>}
+        </div>
         {action}
       </div>
       {children}
     </header>
+  );
+}
+/** Quantos treinos da meta já saíram na semana. */
+export function GoalDashes({ done, goal }: { done: number; goal: number }) {
+  return (
+    <span className="dashes" aria-hidden="true">
+      {Array.from({ length: Math.max(goal, done) }, (_, i) => (
+        <i key={i} className={i < done ? "on" : ""} />
+      ))}
+    </span>
   );
 }
 export function Empty({
@@ -81,15 +81,17 @@ export function Stat({
   label,
   value,
   detail,
+  alert,
 }: {
   label: string;
   value: ReactNode;
   detail?: string;
+  alert?: boolean;
 }) {
   return (
     <div className="stat">
       <span>{label}</span>
-      <strong>{value}</strong>
+      <strong className={alert ? "accent" : ""}>{value}</strong>
       {detail && <small>{detail}</small>}
     </div>
   );
