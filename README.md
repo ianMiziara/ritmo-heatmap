@@ -4,11 +4,14 @@ MVP de acompanhamento de treinos em português do Brasil. React + TypeScript + V
 
 ## Evolução de 01/01/2027 (v1.2)
 
-- Layout: topo escuro de ponta a ponta com o principal de cada tela (`Heading` em `src/components/ui.tsx`) e boneco com os músculos do treino acesos (`MuscleMap`).
+- Visual "anilhas" em todas as telas: cada letra de treino tem a cor de uma anilha (`workoutColor` em `src/domain/plates.ts`), desenhada por `src/components/Plates.tsx`. Os campos de cor (`f-yellow`, `f-sky`…) redefinem as variáveis em `src/styles.css`.
+- Navegação: menu de tela cheia no celular. No computador, o painel de cor (`Heading`) fica fixo à esquerda e o conteúdo rola à direita.
+- Treino: barra carregada com as anilhas do peso, que entram e saem com um toque. O modo com barra de 20 kg é sugerido pelo nome do exercício, e a escolha fica salva no aparelho.
+- Personal: painel e lista de alunos viraram uma tela só; `/personal/alunos` leva a ela.
 - Treino: uma série por vez, com botões grandes de − e + para carga (2,5 kg) e repetições. Marcar a série grava a carga e as repetições sugeridas (ou digitadas) e inicia o descanso; a última série conclui o exercício. Digitar valores sem marcar continua não concluindo nada.
 - A sugestão de cada série vem da última execução no mesmo plano. Em um plano novo, vale a carga definida pelo personal. Se a carga muda durante o treino, a série seguinte acompanha.
 - Fim do descanso avisa com vibração e som curto, quando o aparelho permite e o app está aberto.
-- Mapa de calor de treinos em Hoje, Histórico e ficha do aluno, e sequência de semanas na meta (`src/domain/rhythm.ts`).
+- Semana como uma barra com uma anilha por treino, calendário mensal em anilhas e sequência de semanas na meta (`src/domain/rhythm.ts`).
 - Painel do personal: quem precisa de atenção primeiro, e treinos recentes com o recado do aluno.
 - Fonte Archivo incluída no app (funciona offline) e tema do aparelho como padrão.
 

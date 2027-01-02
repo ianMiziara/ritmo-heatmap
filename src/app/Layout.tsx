@@ -1,31 +1,32 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
-import {
-  Activity,
-  Home,
-  Users,
-  Dumbbell,
-  BarChart3,
-  CalendarDays,
-  Camera,
-  LogOut,
-  Moon,
-  Sun,
-  Download,
-} from "lucide-react";
-import { initials } from "../components/ui";
+import { Download, LogOut, Moon, Sun, X } from "lucide-react";
 import { useApp } from "./context";
 import { preferences } from "../data/local";
 interface InstallEvent extends Event {
   prompt(): Promise<void>;
   userChoice: Promise<{ outcome: string }>;
 }
+const studentLinks = [
+  ["/aluno", "Hoje", "yellow"],
+  ["/aluno/historico", "Histórico", "black"],
+  ["/aluno/progresso", "Fotos", "green"],
+  ["/aluno/relatorio", "Evolução", "red"],
+] as const;
+const trainerLinks = [
+  ["/personal", "Alunos", "yellow"],
+  ["/personal/biblioteca", "Exercícios", "blue"],
+  ["/personal/relatorios", "Evolução", "red"],
+] as const;
 export function Layout() {
   const { user, logout } = useApp();
-  const training = useLocation().pathname.startsWith("/aluno/treino/");
+  const { pathname } = useLocation();
   const [theme, setTheme] = useState(preferences.theme);
   const [install, setInstall] = useState<InstallEvent | null>(null);
   const [online, setOnline] = useState(navigator.onLine);
+  const menu = useRef<HTMLDialogElement>(null);
+  const links = user!.role === "personal" ? trainerLinks : studentLinks;
+  const home = `/${user!.role}`;
   useEffect(() => {
     const listener = (e: Event) => {
       e.preventDefault();
@@ -41,91 +42,87 @@ export function Layout() {
       window.removeEventListener("offline", status);
     };
   }, []);
-  const links =
-    user?.role === "personal"
-      ? ([
-          ["/personal", "Visão geral", Home],
-          ["/personal/alunos", "Alunos", Users],
-          ["/personal/biblioteca", "Biblioteca", Dumbbell],
-          ["/personal/relatorios", "Relatórios", BarChart3],
-        ] as const)
-      : ([
-          ["/aluno", "Hoje", Home],
-          ["/aluno/historico", "Histórico", CalendarDays],
-          ["/aluno/progresso", "Progresso", Camera],
-          ["/aluno/relatorio", "Relatório", BarChart3],
-        ] as const);
+  useEffect(() => menu.current?.close(), [pathname]);
   return (
-    <div className={`shell ${training ? "training" : ""}`}>
-      <aside className="sidebar">
-        <Link className="brand" to={`/${user!.role}`}>
-          <Activity />
-          <b>ritmo</b>
+    <div
+      className={`shell ${pathname.startsWith("/aluno/treino/") ? "training" : ""}`}
+    >
+      <div className="topbar">
+        <Link className="brand" to={home}>
+          ritmo
         </Link>
-        <nav aria-label="Principal">
-          {links.map(([path, label, Icon]) => (
-            <NavLink
-              key={path}
-              to={path}
-              end={path === "/aluno" || path === "/personal"}
-            >
-              <Icon size={21} />
-              <span>{label}</span>
+        {!online && <span className="online">Sem internet</span>}
+        <nav aria-label="Atalhos">
+          {links.map(([path, label]) => (
+            <NavLink key={path} to={path} end={path === home}>
+              {label}
             </NavLink>
           ))}
         </nav>
-      </aside>
-      <div className="main-wrap">
-        <div className="topbar">
-          <Link className="brand" to={`/${user!.role}`}>
-            <Activity />
-            <b>ritmo</b>
-          </Link>
-          <div className="row">
-            {!online && <span className="online">Sem internet</span>}
-            <div className="identity">
-              <div className="avatar">{initials(user!.name)}</div>
-              <span>{user!.name}</span>
-            </div>
-            <button
-              className="icon-button"
-              aria-label={
-                theme === "dark" ? "Usar tema claro" : "Usar tema escuro"
-              }
-              onClick={() => {
-                const next = theme === "dark" ? "light" : "dark";
-                document.documentElement.dataset.theme = next;
-                preferences.setTheme(next);
-                setTheme(next);
-              }}
-            >
-              {theme === "dark" ? <Sun size={20} /> : <Moon size={20} />}
-            </button>
-            <button
-              className="icon-button"
-              aria-label="Sair da conta"
-              onClick={() => void logout()}
-            >
-              <LogOut size={20} />
-            </button>
-          </div>
+        <button
+          className="menu-button"
+          aria-haspopup="dialog"
+          onClick={() => menu.current?.showModal()}
+        >
+          <span>Menu</span>
+          <i className="dots" aria-hidden="true" />
+        </button>
+      </div>
+      <main>
+        <Outlet />
+      </main>
+      <dialog ref={menu} className="menu" aria-label="Menu">
+        <div className="menu-head">
+          <span>{user!.name}</span>
+          <button
+            className="icon-button"
+            aria-label="Fechar menu"
+            onClick={() => menu.current?.close()}
+          >
+            <X size={30} strokeWidth={3} />
+          </button>
         </div>
-        <main>
-          <Outlet />
-          {install && !training && (
+        <nav aria-label="Principal">
+          {links.map(([path, label, color]) => (
+            <NavLink
+              key={path}
+              to={path}
+              end={path === home}
+              className={`f-${color}`}
+              onClick={() => menu.current?.close()}
+            >
+              {label}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="menu-foot">
+          <button
+            onClick={() => {
+              const next = theme === "dark" ? "light" : "dark";
+              document.documentElement.dataset.theme = next;
+              preferences.setTheme(next);
+              setTheme(next);
+            }}
+          >
+            {theme === "dark" ? <Sun size={20} /> : <Moon size={20} />}
+            {theme === "dark" ? "Tema claro" : "Tema escuro"}
+          </button>
+          {install && (
             <button
-              className="install"
               onClick={async () => {
                 await install.prompt();
                 await install.userChoice;
                 setInstall(null);
               }}
             >
-              <Download size={18} /> Instalar o Ritmo neste aparelho
+              <Download size={20} /> Instalar
             </button>
           )}
-        </main>
-      </div>
+          <button onClick={() => void logout()}>
+            <LogOut size={20} /> Sair
+          </button>
+        </div>
+      </dialog>
     </div>
   );
 }

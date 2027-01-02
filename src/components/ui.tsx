@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
 export const dateLabel = (date: string) =>
@@ -7,12 +7,6 @@ export const shortDate = (date: string) =>
   format(parseISO(date), "EEE, d 'de' MMM", { locale: ptBR });
 export const monthLabel = (month: string) =>
   format(parseISO(`${month}-01`), "MMMM 'de' yyyy", { locale: ptBR });
-export const initials = (name = "") =>
-  name
-    .split(" ")
-    .map((part) => part[0])
-    .slice(0, 2)
-    .join("");
 export const capital = (text: string) =>
   text.charAt(0).toUpperCase() + text.slice(1);
 export const plural = (count: number, one: string, many: string) =>
@@ -25,25 +19,41 @@ export const statusLabel = (status: string) =>
       nao_realizado: "Não realizado",
     }) as Record<string, string>
   )[status] ?? status;
-/** Topo escuro de ponta a ponta: título da tela e o que ela tem de principal. */
+export type FieldColor = "yellow" | "red" | "blue" | "green" | "black" | "sky";
+/** Título na maior largura que cabe sem quebrar palavras. */
+export function Poster({
+  as: Tag = "h1",
+  children,
+}: {
+  as?: "h1" | "h2" | "b";
+  children: string;
+}) {
+  const longest = Math.max(...children.split(/\s+/).map((w) => w.length), 7);
+  return (
+    <Tag className="poster" style={{ "--longest": longest } as CSSProperties}>
+      {children}
+    </Tag>
+  );
+}
+/** Painel de cor da tela: topo no celular, metade fixa no computador. */
 export function Heading({
   title,
   description,
   action,
+  color = "yellow",
   children,
 }: {
   title: string;
   description?: ReactNode;
   action?: ReactNode;
+  color?: FieldColor;
   children?: ReactNode;
 }) {
   return (
-    <header className="stage">
+    <header className={`stage f-${color}`}>
       <div className="stage-title">
-        <div>
-          <h1>{title}</h1>
-          {description && <p>{description}</p>}
-        </div>
+        <Poster>{title}</Poster>
+        {description && <p>{description}</p>}
         {action}
       </div>
       {children}

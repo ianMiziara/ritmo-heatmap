@@ -4,6 +4,8 @@ import { useRef, useState } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import { GripVertical, Trash2, ArrowUp, ArrowDown, Save } from "lucide-react";
 import { useApp } from "../app/context";
+import { Disc } from "../components/Plates";
+import { workoutColor } from "../domain/plates";
 import { Heading, Empty, Field, capital } from "../components/ui";
 import {
   muscleGroups,
@@ -93,7 +95,8 @@ function EditorForm({ studentId, name }: { studentId: string; name: string }) {
   return (
     <>
       <Heading
-        title={`Treino de ${name}`}
+        color="green"
+        title={`Treino de ${name.split(" ")[0]}`}
         description="O aluno só vê as mudanças depois que você salvar."
         action={
           <Link className="button" to={`/personal/alunos/${studentId}`}>
@@ -152,7 +155,7 @@ function EditorForm({ studentId, name }: { studentId: string; name: string }) {
               </button>
             </div>
           )}
-          <section className="card">
+          <section className="slab">
             <h2>Programa</h2>
             <div className="form-grid">
               <Field label="Nome do treino">
@@ -229,20 +232,21 @@ function EditorForm({ studentId, name }: { studentId: string; name: string }) {
               </Field>
             </div>
           </section>
-          <div className="editor-tabs">
+          <div className="slab swap" role="group" aria-label="Dia do treino">
             {plan.days.map((d, i) => (
               <button
                 type="button"
-                className={active === i ? "active" : ""}
+                aria-pressed={active === i}
+                aria-label={`Treino ${d.label}`}
                 key={d.id}
                 onClick={() => setActive(i)}
               >
-                Treino {d.label}
+                <Disc color={workoutColor(d.label)}>{d.label}</Disc>
                 <small>{d.exercises.length} exercícios</small>
               </button>
             ))}
           </div>
-          <section className="card">
+          <section className="slab">
             <h2>Grupos musculares</h2>
             <div className="chips">
               {muscleGroups.map((g) => (
@@ -264,7 +268,7 @@ function EditorForm({ studentId, name }: { studentId: string; name: string }) {
               ))}
             </div>
           </section>
-          <section className="card">
+          <section className="slab">
             <h2>Exercícios do dia {day.label}</h2>
             <p>Arraste para reordenar ou use as setas.</p>
             {day.exercises.map((ex, index) => (
@@ -423,7 +427,7 @@ function EditorForm({ studentId, name }: { studentId: string; name: string }) {
             </Field>
             <Link to="/personal/biblioteca">Criar exercício na biblioteca</Link>
           </section>
-          <section className="card">
+          <section className="slab">
             <h2>Cardio</h2>
             <label className="check-field">
               <input

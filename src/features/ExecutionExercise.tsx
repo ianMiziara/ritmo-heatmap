@@ -1,17 +1,17 @@
 import { Check, Minus, Play, Plus, RotateCcw } from "lucide-react";
-import { useState } from "react";
-import { MuscleMap } from "../components/MuscleMap";
-import { Field, shortDate } from "../components/ui";
+import { useState, type CSSProperties } from "react";
+import { Disc, LoadedBar, kg, plateColor } from "../components/Plates";
+import { RestTimer } from "../components/RestTimer";
+import { Field, Poster, shortDate } from "../components/ui";
 import type { Exercise, ExerciseLog, PlannedExercise } from "../domain/models";
 import type { LastPerformance } from "../domain/rhythm";
+import { BAR_WEIGHT, plateSizes, usesBarbell } from "../domain/plates";
 import { safeVideoUrl } from "../domain/validation";
+import { preferences } from "../data/local";
 export type ExerciseDecision = "done" | "skipped";
 type SetValue = { load?: number; reps?: number };
-const number = (value?: number) => value?.toLocaleString("pt-BR") ?? "–";
-const controls = [
-  { field: "load", label: "Carga", unit: "kg", step: 2.5 },
-  { field: "reps", label: "Repetições", unit: "reps", step: 1 },
-] as const;
+const number = (value?: number) => (value === undefined ? "–" : kg(value));
+const quickPlates = plateSizes.filter((size) => size >= 2.5);
 /** Uma série por vez, com alvos grandes para usar entre uma série e outra. */
 export function ExecutionExercise({
   planned,
@@ -21,6 +21,8 @@ export function ExecutionExercise({
   setsDone,
   targets,
   last,
+  restUntil,
+  onRest,
   onUpdate,
   onDecide,
   onToggleSet,
@@ -32,10 +34,16 @@ export function ExecutionExercise({
   setsDone: boolean[];
   targets: SetValue[];
   last?: LastPerformance;
+  restUntil: number;
+  onRest: (until: number) => void;
   onUpdate: (patch: Partial<ExerciseLog>) => void;
   onDecide: (decision?: ExerciseDecision) => void;
   onToggleSet: (index: number) => void;
 }) {
+  const [barbell, setBarbell] = useState(
+    () =>
+      preferences.barbell(planned.exerciseId) ?? usesBarbell(exercise?.name),
+  );
   const [picked, setPicked] = useState<number | null>(null);
   const pending = targets.findIndex((_, i) => !setsDone[i]);
   const current = picked ?? (pending < 0 ? targets.length - 1 : pending);
@@ -54,114 +62,192 @@ export function ExecutionExercise({
     sets[current] = { ...sets[current], [field]: value };
     onUpdate({ sets });
   };
+  const load = valueOf(current, "load") ?? 0;
+  const reps = valueOf(current, "reps");
+  const setLoad = (next: number) =>
+    change("load", Math.min(1000, Math.max(0, next)));
+  // Com barra, cada anilha entra dos dois lados e a barra sozinha já pesa 20.
+  const sides = barbell ? 2 : 1;
+  const addPlate = (size: number) =>
+    setLoad((barbell ? Math.max(load, BAR_WEIGHT) : load) + size * sides);
+  const input = (field: keyof SetValue) => (
+    <input
+      aria-label={`${field === "load" ? "Carga" : "Repetições"} série ${current + 1} ${name}`}
+      type="number"
+      inputMode={field === "load" ? "decimal" : "numeric"}
+      min="0"
+      max="1000"
+      step={field === "load" ? 0.5 : 1}
+      placeholder={number(targets[current][field])}
+      value={entry?.sets?.[current]?.[field] ?? ""}
+      onChange={(e) =>
+        change(
+          field,
+          e.target.value === "" ? undefined : Number(e.target.value),
+        )
+      }
+    />
+  );
   return (
     <div className="exercise">
-      <div className="exercise-title">
-        <div>
-          <h2>{name}</h2>
-          <p>
-            {planned.sets} × {planned.reps}, descanso de{" "}
-            {planned.restSeconds ?? 60} s
-          </p>
-        </div>
-        {exercise && <MuscleMap groups={[exercise.muscleGroup]} />}
+      <div className="stage-title">
+        <Poster as="h2">{name}</Poster>
       </div>
       {decision === "skipped" ? (
         <p className="exercise-skipped">Você pulou este exercício.</p>
       ) : (
         <>
+          <LoadedBar
+            load={load}
+            barbell={barbell}
+            onRemove={(weight) => setLoad(load - weight)}
+          />
+          <div className="stepper load">
+            <button
+              type="button"
+              aria-label="Diminuir carga"
+              disabled={!load}
+              onClick={() => setLoad(load - 2.5 * sides)}
+            >
+              <Minus size={28} strokeWidth={3} />
+            </button>
+            <label
+              style={
+                {
+                  "--chars": Math.max(2, String(load).length),
+                } as CSSProperties
+              }
+            >
+              {input("load")}
+              <span>kg</span>
+            </label>
+            <button
+              type="button"
+              aria-label="Aumentar carga"
+              onClick={() => setLoad(load + 2.5 * sides)}
+            >
+              <Plus size={28} strokeWidth={3} />
+            </button>
+          </div>
+          <div className="plate-picker" role="group" aria-label="Somar anilha">
+            {quickPlates.map((size) => (
+              <button
+                type="button"
+                key={size}
+                aria-label={`Somar ${kg(size * sides)} kg`}
+                onClick={() => addPlate(size)}
+              >
+                <Disc color={plateColor(size)}>{kg(size)}</Disc>
+              </button>
+            ))}
+          </div>
+          <label className="bar-toggle">
+            <input
+              type="checkbox"
+              role="switch"
+              checked={barbell}
+              onChange={(e) => {
+                setBarbell(e.target.checked);
+                preferences.setBarbell(planned.exerciseId, e.target.checked);
+              }}
+            />
+            {!barbell
+              ? "Sem barra, só as anilhas"
+              : load > BAR_WEIGHT
+                ? `Barra de 20 e ${kg((load - BAR_WEIGHT) / 2)} de cada lado`
+                : "Só a barra de 20"}
+          </label>
+          <div className="stepper reps">
+            <button
+              type="button"
+              aria-label="Diminuir repetições"
+              disabled={!reps}
+              onClick={() => change("reps", Math.max(0, (reps ?? 0) - 1))}
+            >
+              <Minus size={24} strokeWidth={3} />
+            </button>
+            <label>
+              {input("reps")}
+              <span>repetições</span>
+            </label>
+            <button
+              type="button"
+              aria-label="Aumentar repetições"
+              onClick={() => change("reps", Math.min(1000, (reps ?? 0) + 1))}
+            >
+              <Plus size={24} strokeWidth={3} />
+            </button>
+          </div>
           <div className="set-tabs" role="group" aria-label="Séries">
             {targets.map((_, index) => (
               <button
                 type="button"
                 key={index}
-                className={`${setsDone[index] ? "done" : ""} ${index === current ? "current" : ""}`}
+                className={setsDone[index] ? "done" : ""}
                 aria-pressed={index === current}
                 aria-label={`Série ${index + 1}${setsDone[index] ? ", feita" : ""}`}
                 onClick={() => setPicked(index)}
               >
-                {setsDone[index] ? (
-                  <>
-                    <Check size={18} />
-                    <span>
-                      {number(valueOf(index, "load"))} ×{" "}
-                      {number(valueOf(index, "reps"))}
-                    </span>
-                  </>
-                ) : (
-                  <span>Série {index + 1}</span>
+                <i>
+                  {setsDone[index] ? (
+                    <Check size={22} strokeWidth={4} />
+                  ) : (
+                    index + 1
+                  )}
+                </i>
+                {setsDone[index] && (
+                  <small>
+                    {number(valueOf(index, "load"))} ×{" "}
+                    {number(valueOf(index, "reps"))}
+                  </small>
                 )}
               </button>
             ))}
           </div>
-          <div className="set-values">
-            {controls.map(({ field, label, unit, step }) => {
-              const value = valueOf(current, field);
-              return (
-                <div className="stepper" key={field}>
-                  <button
-                    type="button"
-                    aria-label={`Diminuir ${label.toLowerCase()}`}
-                    disabled={!value}
-                    onClick={() =>
-                      change(field, Math.max(0, (value ?? 0) - step))
-                    }
-                  >
-                    <Minus size={26} />
-                  </button>
-                  <label>
-                    <input
-                      aria-label={`${label} série ${current + 1} ${name}`}
-                      type="number"
-                      inputMode={field === "load" ? "decimal" : "numeric"}
-                      min="0"
-                      max="1000"
-                      step={field === "load" ? 0.5 : 1}
-                      placeholder={targets[current][field]?.toString() ?? "–"}
-                      value={entry?.sets?.[current]?.[field] ?? ""}
-                      onChange={(e) =>
-                        change(
-                          field,
-                          e.target.value === ""
-                            ? undefined
-                            : Number(e.target.value),
-                        )
-                      }
-                    />
-                    <span>{unit}</span>
-                  </label>
-                  <button
-                    type="button"
-                    aria-label={`Aumentar ${label.toLowerCase()}`}
-                    onClick={() =>
-                      change(field, Math.min(1000, (value ?? 0) + step))
-                    }
-                  >
-                    <Plus size={26} />
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-          <button
-            type="button"
-            className={done ? "full" : "primary full set-done"}
-            onClick={() => {
-              onToggleSet(current);
-              setPicked(null);
-            }}
-          >
-            {done ? <RotateCcw size={20} /> : <Check size={24} />}
-            {done
-              ? `Desmarcar série ${current + 1}`
-              : `Série ${current + 1} feita`}
-          </button>
         </>
       )}
+      <div className="dock">
+        <RestTimer until={restUntil} onChange={onRest}>
+          {decision === "skipped" ? (
+            <button
+              type="button"
+              className="go f-black"
+              onClick={() => onDecide(undefined)}
+            >
+              <i>
+                <RotateCcw size={30} strokeWidth={3} />
+              </i>
+              Fazer agora
+            </button>
+          ) : (
+            <button
+              type="button"
+              className={`go ${done ? "undo" : "set-done"} f-black`}
+              onClick={() => {
+                onToggleSet(current);
+                setPicked(null);
+              }}
+            >
+              <i>
+                {done ? (
+                  <RotateCcw size={30} strokeWidth={3} />
+                ) : (
+                  <Check size={34} strokeWidth={4} />
+                )}
+              </i>
+              {done
+                ? `Desfazer série ${current + 1}`
+                : `Série ${current + 1}${reps ? `, fiz ${reps}` : " feita"}`}
+            </button>
+          )}
+        </RestTimer>
+      </div>
       <p className="exercise-last">
         {last && lastSet
           ? `Última vez, ${shortDate(last.date)}: ${number(lastSet.load)} kg × ${number(lastSet.reps)}.`
-          : "Primeira vez que você anota este exercício."}
+          : "Primeira vez que você anota este exercício."}{" "}
+        Hoje são {planned.sets} × {planned.reps}, com{" "}
+        {planned.restSeconds ?? 60} s de descanso.
         {planned.suggestedLoad !== undefined &&
           ` Seu personal sugere ${number(planned.suggestedLoad)} kg.`}
       </p>

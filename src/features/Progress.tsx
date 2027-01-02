@@ -4,7 +4,7 @@ import { useParams } from "react-router-dom";
 import { format } from "date-fns";
 import { Camera } from "lucide-react";
 import { useApp } from "../app/context";
-import { Heading, Empty, Field, monthLabel } from "../components/ui";
+import { Heading, Empty, Field, capital, monthLabel } from "../components/ui";
 import { repositories as repo } from "../data/local";
 import type { ProgressCheckin } from "../domain/models";
 type Angle = "front" | "side" | "back";
@@ -81,6 +81,7 @@ export function Progress() {
   return (
     <>
       <Heading
+        color="green"
         title="Fotos e peso"
         description={
           user!.role === "personal"
@@ -90,7 +91,7 @@ export function Progress() {
       />
       {user!.role === "aluno" && (
         <form
-          className="card"
+          className="slab"
           onSubmit={async (e) => {
             e.preventDefault();
             setBusy(true);
@@ -197,7 +198,7 @@ export function Progress() {
       {checkins.length ? (
         <>
           {checkins.length > 1 && (
-            <section className="card">
+            <section className="slab">
               <div className="section-title">
                 <h2>Antes e depois</h2>
                 <select
@@ -244,13 +245,11 @@ export function Progress() {
               </div>
             </section>
           )}
-          <div className="section-title">
-            <h2>Todos os check-ins</h2>
-          </div>
+          <h2 className="slab-title">Todos os check-ins</h2>
           {checkins.map((c: ProgressCheckin) => (
-            <section key={c.id} className="card">
+            <section key={c.id} className="slab">
               <div className="section-title">
-                <h3>{monthLabel(c.month)}</h3>
+                <h3>{capital(monthLabel(c.month))}</h3>
                 <b>{c.weight ? `${c.weight} kg` : ""}</b>
               </div>
               <div className="photo-grid">

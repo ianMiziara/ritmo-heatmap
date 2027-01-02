@@ -176,9 +176,7 @@ export function Reports() {
       : format(parseISO(`${key}-01`), "MMM yy", { locale: ptBR });
   return (
     <>
-      <Heading
-        title={user!.role === "personal" ? "Relatórios" : "Seu relatório"}
-      >
+      <Heading color="red" title="Evolução">
         <div className="filters">
           {user!.role === "personal" && (
             <Field label="Aluno">
@@ -288,7 +286,7 @@ export function Reports() {
           Escolha um período maior para ver os registros.
         </Empty>
       )}
-      <section className="card">
+      <section className="slab">
         <h2>Frequência {grouping === "week" ? "semanal" : "mensal"}</h2>
         <p>
           A linha mostra a meta de {goal} por semana, proporcional aos dias do
@@ -326,7 +324,7 @@ export function Reports() {
                   name="Concluídos"
                   stackId="treinos"
                   maxBarSize={44}
-                  fill="var(--heat-full)"
+                  fill="var(--chart)"
                   stroke="var(--card)"
                   strokeWidth={2}
                 />
@@ -335,7 +333,7 @@ export function Reports() {
                   name="Parciais"
                   stackId="treinos"
                   maxBarSize={44}
-                  fill="var(--heat-part)"
+                  fill="var(--chart-soft)"
                   stroke="var(--card)"
                   strokeWidth={2}
                   radius={[4, 4, 0, 0]}
@@ -354,7 +352,7 @@ export function Reports() {
         )}
       </section>
       <div className="report-grid">
-        <section className="card">
+        <section className="slab">
           <div className="section-title">
             <h2>Evolução de carga</h2>
           </div>
@@ -394,7 +392,7 @@ export function Reports() {
                   <Line
                     dataKey="carga"
                     name="Carga (kg)"
-                    stroke="var(--heat-full)"
+                    stroke="var(--chart)"
                     strokeWidth={2}
                     dot={{ r: 4 }}
                   />
@@ -405,7 +403,7 @@ export function Reports() {
             <Empty>Registre cargas para visualizar a evolução.</Empty>
           )}
         </section>
-        <section className="card">
+        <section className="slab">
           <h2>Exercícios mais pulados</h2>
           <p>Quantidade de vezes no período selecionado.</p>
           {[...rank.entries()]

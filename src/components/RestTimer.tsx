@@ -1,13 +1,16 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { remainingSeconds } from "../domain/validation";
 import { signalRestEnd } from "./restSignal";
+/** Durante o descanso, ocupa o lugar do botão da série; depois o devolve. */
 export function RestTimer({
   until,
   onChange,
+  children,
 }: {
   until: number;
   onChange: (deadline: number) => void;
+  children: ReactNode;
 }) {
   const [now, setNow] = useState(Date.now());
   const length = useRef({ until: 0, seconds: 1 });
@@ -15,48 +18,39 @@ export function RestTimer({
     length.current = { until, seconds: Math.max(1, remainingSeconds(until)) };
   useEffect(() => {
     setNow(Date.now());
-    if (!until) return;
-    // Um descanso que já tinha acabado ao abrir a tela não avisa de novo.
-    let pending = until > Date.now();
+    if (until <= Date.now()) return;
     const timer = setInterval(() => {
       setNow(Date.now());
-      if (pending && Date.now() >= until) {
-        pending = false;
+      if (Date.now() >= until) {
+        clearInterval(timer);
         signalRestEnd();
       }
     }, 250);
     return () => clearInterval(timer);
   }, [until]);
-  if (!until) return null;
   const seconds = remainingSeconds(until, now);
+  if (!seconds) return children;
   return (
-    <aside
-      className={`rest-timer ${seconds ? "" : "over"}`}
-      aria-label="Cronômetro de descanso"
-    >
+    <aside className="rest-timer" aria-label="Cronômetro de descanso">
       <i
-        className="rest-fill"
-        style={{ transform: `scaleX(${seconds / length.current.seconds})` }}
+        className="rest-disc"
+        style={{
+          background: `conic-gradient(#ffc51f ${(seconds / length.current.seconds) * 360}deg, #ffffff30 0)`,
+        }}
       />
       <strong role="timer" aria-label={`${seconds} segundos restantes`}>
         {Math.floor(seconds / 60)}:{(seconds % 60).toString().padStart(2, "0")}
       </strong>
-      <span role="status">
-        {seconds ? "Descanso" : "Hora da próxima série"}
-      </span>
-      <button
-        type="button"
-        onClick={() => onChange(Math.max(until, Date.now()) + 30000)}
-      >
+      <button type="button" onClick={() => onChange(until + 30000)}>
         +30 s
       </button>
       <button
         type="button"
         className="icon-button"
-        aria-label="Fechar cronômetro"
+        aria-label="Pular descanso"
         onClick={() => onChange(0)}
       >
-        <X size={20} />
+        <X size={26} strokeWidth={3} />
       </button>
     </aside>
   );

@@ -1,18 +1,8 @@
 import { useState } from "react";
 import { Navigate } from "react-router-dom";
-import { Activity } from "lucide-react";
+import { Disc } from "../components/Plates";
 import { useApp } from "../app/context";
 import { Field } from "../components/ui";
-// Desenho fixo de 18 semanas: o começo irregular que vira constância.
-const beat = Array.from({ length: 18 * 7 }, (_, i) => {
-  const week = Math.floor(i / 7);
-  const day = i % 7;
-  const planned = day === 0 || day === 2 || day === 4;
-  const extra = day === 5 && week > 10;
-  const missed = (week * 5 + day * 3) % 11 > week * 0.6 + 1;
-  if ((!planned && !extra) || missed) return "";
-  return (week + day) % 5 === 0 ? "parcial" : "concluido";
-});
 export function Login() {
   const { user, login } = useApp();
   const [email, setEmail] = useState("ian@ritmo.app");
@@ -22,17 +12,10 @@ export function Login() {
   if (user) return <Navigate to={`/${user.role}`} replace />;
   return (
     <div className="login">
-      <section className="login-story">
-        <div className="brand">
-          <Activity />
-          <b>ritmo</b>
-        </div>
-        <div className="login-beat" aria-hidden="true">
-          {beat.map((level, i) => (
-            <i key={i} className={`cell ${level}`} />
-          ))}
-        </div>
-        <p>Cada quadrado é um dia de treino.</p>
+      <section className="stage f-yellow login-story">
+        <Disc color="red" className="today-disc" />
+        <span className="login-brand">ritmo</span>
+        <p>Cada treino feito coloca uma anilha na barra da semana.</p>
       </section>
       <section className="login-form">
         <h1>Vamos treinar?</h1>

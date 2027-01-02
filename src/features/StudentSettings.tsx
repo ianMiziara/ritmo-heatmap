@@ -11,13 +11,13 @@ export function StudentSettings({ student }: { student: User }) {
   const [days, setDays] = useState(inactivityThreshold(student));
   const [busy, setBusy] = useState(false);
   return (
-    <section className="card">
+    <section className="slab">
       <div className="section-title">
         <h2>Metas e alerta</h2>
       </div>
       <p>
         A meta aparece na tela do aluno e nos relatórios. O alerta coloca o
-        aluno em “Precisam de atenção”.
+        aluno em vermelho, no alto da sua lista.
       </p>
       <form
         onSubmit={async (e) => {

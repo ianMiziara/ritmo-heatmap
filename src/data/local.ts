@@ -217,7 +217,20 @@ export const repositories = {
   checkins,
   photos,
 };
+const barbellKey = (exerciseId: string) => `ritmo.barbell.${exerciseId}`;
 export const preferences = {
+  /** Se a carga do exercício conta a barra; sem escolha, devolve null. */
+  barbell: (exerciseId: string) => {
+    const saved = localStorage.getItem(barbellKey(exerciseId));
+    return saved === null ? null : saved === "1";
+  },
+  setBarbell(exerciseId: string, on: boolean) {
+    try {
+      localStorage.setItem(barbellKey(exerciseId), on ? "1" : "0");
+    } catch {
+      /* Preferência visual: sem espaço, vale só nesta tela. */
+    }
+  },
   /** Sem escolha salva, acompanha o tema do aparelho. */
   theme: () =>
     localStorage.getItem("ritmo.theme") ??

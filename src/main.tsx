@@ -14,12 +14,7 @@ import { Layout } from "./app/Layout";
 import { Login } from "./features/Login";
 import { Today, Execution } from "./features/student";
 import { History } from "./features/History";
-import {
-  Dashboard,
-  Students,
-  StudentDetail,
-  Library,
-} from "./features/personal";
+import { Dashboard, StudentDetail, Library } from "./features/personal";
 import { Editor } from "./features/Editor";
 const ReportsPage = React.lazy(() =>
   import("./features/Reports").then((module) => ({ default: module.Reports })),
@@ -67,7 +62,10 @@ function App() {
           <Route element={<Guard role="personal" />}>
             <Route path="/personal" element={<Layout />}>
               <Route index element={<Dashboard />} />
-              <Route path="alunos" element={<Students />} />
+              <Route
+                path="alunos"
+                element={<Navigate to="/personal" replace />}
+              />
               <Route path="alunos/:studentId" element={<StudentDetail />} />
               <Route path="alunos/:studentId/treino" element={<Editor />} />
               <Route

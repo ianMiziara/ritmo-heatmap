@@ -4,8 +4,7 @@ import { ArrowLeft, Check, Flag } from "lucide-react";
 import { format } from "date-fns";
 import { useApp } from "../app/context";
 import { useDraft } from "../app/useDraft";
-import { Field, Heading } from "../components/ui";
-import { RestTimer } from "../components/RestTimer";
+import { Field, Heading, Poster } from "../components/ui";
 import { prepareRestSignal } from "../components/restSignal";
 import { repositories as repo } from "../data/local";
 import type {
@@ -172,6 +171,7 @@ export function ExecutionForm({
     <>
       {alreadySaved ? (
         <Heading
+          color="sky"
           title="Este treino já foi concluído"
           description="Comece um novo pela tela Hoje."
           action={
@@ -248,16 +248,20 @@ export function ExecutionForm({
               disabled={busy}
               className="execution-fieldset workout-layout"
             >
-              <section className="stage workout">
+              <section className="stage f-sky workout">
                 <header className="workout-bar">
                   <Link
                     className="button icon-button"
                     to="/aluno"
                     aria-label="Pausar e voltar"
                   >
-                    <ArrowLeft size={22} />
+                    <ArrowLeft size={28} strokeWidth={3} />
                   </Link>
-                  <h1>Treino {day.label}</h1>
+                  <h1>
+                    {open
+                      ? `${day.exercises.indexOf(open) + 1} de ${day.exercises.length}`
+                      : `Treino ${day.label}`}
+                  </h1>
                   <div
                     className="workout-steps"
                     role="img"
@@ -288,13 +292,17 @@ export function ExecutionForm({
                       targetFor(open, i),
                     )}
                     last={history.get(open.id)}
+                    restUntil={value.restUntil}
+                    onRest={(restUntil) => patch({ restUntil })}
                     onUpdate={(entry) => update(open.id, entry)}
                     onDecide={(decision) => decide(open.id, decision)}
                     onToggleSet={(i) => toggleSet(open, i)}
                   />
                 ) : (
                   <div className="finish">
-                    <h2>Para terminar</h2>
+                    <div className="stage-title">
+                      <Poster as="h2">Para terminar</Poster>
+                    </div>
                     {day.cardio && (
                       <>
                         <label className="check-field">
@@ -358,17 +366,21 @@ export function ExecutionForm({
                         pulado ou cardio obrigatório sem marcar.
                       </p>
                     )}
-                    <button
-                      className="primary full"
-                      disabled={
-                        busy ||
-                        progress !== day.exercises.length ||
-                        !day.exercises.length
-                      }
-                    >
-                      {busy ? "Salvando…" : "Concluir treino"}
-                      <Check size={20} />
-                    </button>
+                    <div className="dock">
+                      <button
+                        className="go f-black"
+                        disabled={
+                          busy ||
+                          progress !== day.exercises.length ||
+                          !day.exercises.length
+                        }
+                      >
+                        <i>
+                          <Check size={34} strokeWidth={4} />
+                        </i>
+                        {busy ? "Salvando…" : "Concluir treino"}
+                      </button>
+                    </div>
                     {progress < day.exercises.length && (
                       <p>
                         {day.exercises.length - progress === 1
@@ -394,7 +406,11 @@ export function ExecutionForm({
                       onClick={() => show(p.id)}
                     >
                       <span className="exercise-mark">
-                        {decision === "done" ? <Check size={20} /> : index + 1}
+                        {decision === "done" ? (
+                          <Check size={24} strokeWidth={4} />
+                        ) : (
+                          index + 1
+                        )}
                       </span>
                       <span>
                         <b>{exerciseOf(p)?.name ?? "Exercício"}</b>
@@ -430,10 +446,6 @@ export function ExecutionForm({
               </nav>
             </fieldset>
           </form>
-          <RestTimer
-            until={value.restUntil}
-            onChange={(restUntil) => patch({ restUntil })}
-          />
         </>
       )}
     </>
